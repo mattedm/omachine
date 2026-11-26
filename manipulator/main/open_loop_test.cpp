@@ -10,8 +10,8 @@
 // Open loop pushes a fixed voltage round the windings whatever the rotor does, so the motor
 // warms up even when it isn't turning. OPEN_LOOP_VOLTS keeps that to about 0.3 A.
 //
-// The log also reads the three PWM pins and SLEEP back on the ESP32: duty is the fraction of
-// samples the pin was high, so it shows the ESP32 side is driving the DRV8311 whatever the motor does.
+// It updates the windings as fast as it can (tens of kHz, like the normal firmware), so the motor
+// turns quietly; at 1 kHz it buzzes. The log reports the loop rate.
 #include "open_loop_test.h"
 #include "board_pins.h"
 #include "inputs.h"
@@ -23,7 +23,6 @@
 #include "esp_timer.h"
 #include "esp_log.h"
 #include "esp_simplefoc.h"
-#include "esp_rom_sys.h"
 
 static const char *TAG = "open_loop";
 
@@ -33,18 +32,6 @@ static const char *TAG = "open_loop";
 
 static BLDCMotor olMotor = BLDCMotor(7);
 static BLDCDriver3PWM olDriver = BLDCDriver3PWM(MOTOR_PWM_A_PIN, MOTOR_PWM_B_PIN, MOTOR_PWM_C_PIN, MOTOR_SLEEP_PIN);
-
-// Fraction of time a PWM pin reads high, sampled over about 2 ms (many 20 kHz periods)
-static float pinDuty(gpio_num_t pin)
-{
-  int high = 0;
-  const int n = 4000;
-  for (int i = 0; i < n; i++) {
-    high += gpio_get_level(pin);
-    esp_rom_delay_us(0);
-  }
-  return (float)high / n;
-}
 
 void openLoopTest(void *)
 {
@@ -61,15 +48,13 @@ void openLoopTest(void *)
   olMotor.foc_modulation = FOCModulationType::SinePWM;
   olMotor.init();
   olMotor.enable();
-  // Let the PWM and SLEEP pins be read back (output only after the driver's setup)
-  gpio_input_enable(MOTOR_PWM_A_PIN);
-  gpio_input_enable(MOTOR_PWM_B_PIN);
-  gpio_input_enable(MOTOR_PWM_C_PIN);
+  // Let SLEEP be read back (output only after the driver's setup)
   gpio_input_enable(MOTOR_SLEEP_PIN);
 
   float target = OPEN_LOOP_START;
   uint8_t lastCount = rotaryCount;
-  int64_t lastLog = 0;
+  int64_t lastLog = esp_timer_get_time();
+  uint32_t loops = 0, loopsSinceLog = 0;
   setButtonLight(BUTTON_LIGHT_BLUE);
 
   for (;;) {
@@ -90,14 +75,19 @@ void openLoopTest(void *)
     int64_t t = esp_timer_get_time();
     if (t - lastLog > 1000000) {
       lastLog = t;
-      ESP_LOGI(TAG, "speed %.0f rad/s  VM %.2f V  nFAULT %s  SLEEP %d  duty A %.2f B %.2f C %.2f",
+      ESP_LOGI(TAG, "speed %.0f rad/s  VM %.2f V  nFAULT %s  SLEEP %d  loop %lu Hz",
                target, power_motor_supply_volts(), gpio_get_level(MOTOR_FAULT_PIN) ? "high" : "LOW (fault)",
-               gpio_get_level(MOTOR_SLEEP_PIN), pinDuty(MOTOR_PWM_A_PIN), pinDuty(MOTOR_PWM_B_PIN),
-               pinDuty(MOTOR_PWM_C_PIN));
+               gpio_get_level(MOTOR_SLEEP_PIN), (unsigned long)loopsSinceLog);
+      loopsSinceLog = 0;
       ESP_LOGI(TAG, "  foc: status %d enabled %d drvinit %d  Ua %.2f Ub %.2f Uc %.2f  dc %.2f %.2f %.2f",
                (int)olMotor.motor_status, (int)olMotor.enabled, (int)olDriver.initialized,
                olMotor.Ua, olMotor.Ub, olMotor.Uc, olDriver.dc_a, olDriver.dc_b, olDriver.dc_c);
     }
-    vTaskDelay(1);
+    loopsSinceLog++;
+    // sleep one tick every 200 loops so core 1's idle task still gets to run
+    if (++loops >= 200) {
+      loops = 0;
+      vTaskDelay(1);
+    }
   }
 }
