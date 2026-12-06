@@ -378,6 +378,31 @@ float power_motor_supply_volts()
   return motorSupply;
 }
 
+bool power_read_current_sense(float *voltsA, float *voltsB)
+{
+  static bool configured = MOTOR_CURRENT_LOG;   // power_init already set the channels up then
+  if (!configured) {
+    adc_oneshot_chan_cfg_t chan = {};
+    chan.atten = ADC_ATTEN_DB_12;
+    chan.bitwidth = ADC_BITWIDTH_DEFAULT;
+    if (adc_oneshot_config_channel(adc, MOTOR_SOA_ADC_CHANNEL, &chan) != ESP_OK ||
+        adc_oneshot_config_channel(adc, MOTOR_SOB_ADC_CHANNEL, &chan) != ESP_OK) {
+      return false;
+    }
+    configured = true;
+  }
+  int rawA, rawB, mvA, mvB;
+  if (adc_oneshot_read(adc, MOTOR_SOA_ADC_CHANNEL, &rawA) != ESP_OK ||
+      adc_oneshot_read(adc, MOTOR_SOB_ADC_CHANNEL, &rawB) != ESP_OK ||
+      adc_cali_raw_to_voltage(adc_cali, rawA, &mvA) != ESP_OK ||
+      adc_cali_raw_to_voltage(adc_cali, rawB, &mvB) != ESP_OK) {
+    return false;
+  }
+  *voltsA = mvA / 1000.0f;
+  *voltsB = mvB / 1000.0f;
+  return true;
+}
+
 #define USB_RELEASE_WAIT_MS 2000   // on USB, restart after this even if the button still reads pressed
 
 static void powerOff()

@@ -69,8 +69,9 @@ void power_request_off(DisplayScreen screen);
 
 // Most phase current the motor may use with no battery on J9, running from USB alone. The charger
 // (U2) passes only about 1 A from USB and has nothing to make up a peak above that, so VSYS and
-// 3V3 collapse (brownout reset) if the motor draws more.
-#define NO_BATTERY_MOTOR_AMPS 0.35f
+// 3V3 collapse (brownout reset) if the motor draws more. 0.65 A is the full motor limit
+// (MOTOR_CURRENT_LIMIT): 0.35 A was too weak to drive the handle into its end stops on the rail.
+#define NO_BATTERY_MOTOR_AMPS 0.65f
 
 // The motor current limit to use: 'amps', or NO_BATTERY_MOTOR_AMPS if lower while there is no battery
 float power_motor_amps(float amps);
@@ -80,6 +81,10 @@ bool power_motor_limited();
 
 // Motor supply (VM) right now, in volts
 float power_motor_supply_volts();
+
+// The DRV8311's current sense outputs SOA and SOB right now, in volts (2 V/A, 0 A at about
+// 1.65 V; valid only while that phase's low side is on). False if the ADC didn't read.
+bool power_read_current_sense(float *voltsA, float *voltsB);
 
 // Starts the task that keeps the motor's supply voltage and the battery reading up to date,
 // reports driver faults, and turns the board off when the button asks for it (powerOffRequested
