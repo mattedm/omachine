@@ -19,6 +19,8 @@
 # Build artifacts and directories
 **/build/
 build/
+# Test builds made with their own build folder (build-diag/, build-openloop/, ...)
+build-*/
 *.o
 *.a
 *.out
