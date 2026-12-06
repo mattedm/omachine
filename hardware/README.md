@@ -8,6 +8,7 @@ The physical design of the omachine: the circuit board (KiCad) and the mechanica
 | [`pcb/encoder-breakouts/`](pcb/encoder-breakouts) | The handle's two small boards, on one breakaway panel: the MT6701 magnetic encoder (the handle motor's angle) and the EC11 rotary encoder (the knob) | KiCad 9 |
 | [`cad/manipulator/`](cad/manipulator) | The handle: `manipulator.FCStd` | FreeCAD 1.1 |
 | [`cad/machine/`](cad/machine) | The main machine: `omachine.FCStd` | FreeCAD 1.1 |
+| [`bom.xlsx`](bom.xlsx) | Bill of materials, one tab each for the manipulator and the machine: parts, quantities, estimated costs (CAD), notes, pictures and links | Spreadsheet |
 
 The FreeCAD files are stored with [Git LFS](https://git-lfs.com/). Install it (and run
 `git lfs install` once) before cloning, or the `.FCStd` files arrive as small text pointers
