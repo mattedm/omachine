@@ -288,67 +288,30 @@ static bool findEndStops()
   return true;
 }
 
-// With no battery, moving the handle fast turns the motor into a generator, and the energy it
-// pushes back into VSYS has nowhere to go (the charger can't pass it back to USB), so VSYS
-// overshoots and the board resets. Commanding zero current doesn't stop it: the back-EMF is
-// larger than the KV-based estimate, so about 0.4 A still flowed back at 35-45 rad/s. So with no
-// battery the current fades out between these shaft speeds (rad/s), and above NO_BATTERY_FADE_END
-// the driver sleeps (all outputs off): the back-EMF (1-2 V here) is then far below VSYS and
-// nothing comes back. It wakes again below NO_BATTERY_WAKE_SPEED.
-#define NO_BATTERY_FADE_START 10.0f
-#define NO_BATTERY_FADE_END   25.0f
-#define NO_BATTERY_WAKE_SPEED 15.0f
-
-// Puts the driver to sleep while the handle moves fast with no battery (see above). Uses its own
-// speed over SPEED_WINDOW_US rather than shaft_velocity, which is filtered over about 40 ms and so
-// noticed a sudden jerk too late; and once asleep stays asleep for at least NO_BATTERY_MIN_SLEEP_US,
-// so the speed passing through zero as the handle is swung back and forth doesn't wake it mid-swing.
-//
-// 'powered' false (no link to the controller) keeps the driver asleep regardless, so the handle
-// hangs free instead of holding a position nothing is following.
-#define SPEED_WINDOW_US          5000
-#define NO_BATTERY_MIN_SLEEP_US  500000
-static void freeWhileFast(bool powered = true)
+// 'powered' false (no link to the controller) puts the driver to sleep, so the handle hangs free
+// instead of holding a position nothing is following
+static void setDriverAwake(bool powered = true)
 {
-  static int64_t windowStart = 0, sleptAt = 0;
-  static float windowAngle = 0, speed = 0;
-  int64_t now = esp_timer_get_time();
-  if (now - windowStart >= SPEED_WINDOW_US) {
-    speed = fabsf(motor.shaft_angle - windowAngle) * 1e6f / (float)(now - windowStart);
-    windowAngle = motor.shaft_angle;
-    windowStart = now;
-  }
-
   if (!powered) {
     if (motor.enabled) motor.disable();
-  } else if (motor.enabled) {
-    if (power_motor_limited() && speed > NO_BATTERY_FADE_END) {
-      motor.disable();
-      sleptAt = now;
-    }
-  } else if (!power_motor_limited() ||
-             (speed < NO_BATTERY_WAKE_SPEED && now - sleptAt >= NO_BATTERY_MIN_SLEEP_US)) {
+  } else if (!motor.enabled) {
     motor.enable();
   }
 }
 
 static float runningCurrentLimit()
 {
-  float amps = power_motor_amps(MOTOR_CURRENT_LIMIT);
-  if (power_motor_limited()) {
-    float speed = fabsf(motor.shaft_velocity);
-    if (speed >= NO_BATTERY_FADE_END) {
-      amps = 0;
-    } else if (speed > NO_BATTERY_FADE_START) {
-      amps *= (NO_BATTERY_FADE_END - speed) / (NO_BATTERY_FADE_END - NO_BATTERY_FADE_START);
-    }
-  }
-  return amps;
+  return power_motor_amps(MOTOR_CURRENT_LIMIT);
 }
 
-// Runs the angle loop towards 'target' until the handle has sat within MOVE_TOLERANCE of it for
-// MOVE_SETTLE_US; false if it hasn't by MOVE_TIMEOUT_US (someone is holding the handle)
-#define MOVE_TOLERANCE  0.05f      // shaft radians
+// Runs the angle loop towards 'target' until the handle has sat within MOVE_TOLERANCE of it, nearly
+// still, for MOVE_SETTLE_US; false if it hasn't by MOVE_TIMEOUT_US (someone is holding the handle).
+// The tolerance is loose on purpose: close in, the angle loop asks for too little current to beat
+// the belt and carriage friction, so the handle stops about 0.05 rad short. Near enough is all the
+// alignment needs: it turns about 0.9 rad each way (one electrical turn, 7 pole pairs), and the
+// middle is over 3 rad from either end stop.
+#define MOVE_TOLERANCE  0.2f       // shaft radians
+#define MOVE_STILL      1.0f       // shaft rad/s
 #define MOVE_SETTLE_US  150000
 #define MOVE_TIMEOUT_US 4000000
 static bool moveHandleTo(float target)
@@ -361,10 +324,11 @@ static bool moveHandleTo(float target)
   for (;;) {
     motor.loopFOC();
     motor.current_limit = runningCurrentLimit();
-    freeWhileFast();
+    setDriverAwake();
     motor.move(target);
     int64_t now = esp_timer_get_time();
-    if (fabsf(motor.shaft_angle - target) > MOVE_TOLERANCE) {
+    float err = motor.shaft_angle - target;
+    if (fabsf(err) > MOVE_TOLERANCE || fabsf(motor.shaft_velocity) > MOVE_STILL) {
       settledSince = 0;
     } else if (settledSince == 0) {
       settledSince = now;
@@ -372,6 +336,8 @@ static bool moveHandleTo(float target)
       return true;
     }
     if (now - start >= MOVE_TIMEOUT_US) {
+      ESP_LOGW(TAG, "Move to %.3f timed out at %.3f (error %+.3f, speed %+.2f)", target, motor.shaft_angle, err,
+               motor.shaft_velocity);
       return false;
     }
     if (++loops >= 200) {
@@ -501,7 +467,7 @@ void motorTask(void *parameters)
     // been moved meanwhile) back to the held ODrive. enable() resets the PIDs, so nothing jumps.
     // Likewise while a firmware update has the radio away from the link, and once the battery
     // is too low and the board is about to turn off.
-    freeWhileFast(linkUp && state != OM_STATE_DISCONNECTED && !updateInProgress && !power_shutting_down());
+    setDriverAwake(linkUp && state != OM_STATE_DISCONNECTED && !updateInProgress && !power_shutting_down());
     // AUTO or PREAUTO, and INITIAL or HOMING (the ODrive position isn't meaningful until the
     // controller has homed; SYNCING brings the handle over afterwards), and while the ODrive is
     // being set up (its motor is off the rail): leave the handle free
