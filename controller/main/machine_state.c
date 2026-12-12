@@ -33,7 +33,8 @@ machine_element_t g_machine_elements[ELEMENT_COUNT] = {
     [ELEMENT_STROKE_INDEX] = {"StrokeIndex", true, 3, STROKE_COUNT - 1, true, false, true},
     [ELEMENT_ACTIVE_INDEX] = {"ActiveElementIndex", false, 1, NUMBER_OF_DISPLAY_ELEMENTS - 1, false, false, true},
     [ELEMENT_STATE_INDEX] = {"MachineStateIndex", false, MACHINE_INITIAL, MACHINE_ODRIVE_FAULT, false, false, true},
-    [ELEMENT_VBUS] = {"VBus", false, OM_BATTERY_UNKNOWN, 100, false, true, true},  // battery percent (6S), from VBus; unknown until the ODrive reports it
+    [ELEMENT_VBUS] = {"VBus", false, OM_BATTERY_UNKNOWN, 100, false, true, true},
+    [ELEMENT_VIBRATE] = {"Vibrate", false, OM_VIBRATE_OFF, OM_VIBRATE_HIGH, false, false, true},  // battery percent (6S), from VBus; unknown until the ODrive reports it
 };
 
 float inter_point(float xa, float xb, float ya, float yb, float xc)
@@ -109,6 +110,7 @@ static const struct {
     {ELEMENT_SPEED, "speed"},
     {ELEMENT_LENGTH, "length"},
     {ELEMENT_STROKE_INDEX, "stroke"},
+    {ELEMENT_VIBRATE, "vibrate"},
 };
 volatile uint8_t machine_settings_saved_count = 0;
 static machine_state_t s_state_before_fault = MACHINE_INITIAL;
@@ -155,9 +157,10 @@ static bool machine_settings_save(void)
         ESP_LOGE(TAG, "Saving the settings failed: %s", esp_err_to_name(err));
         return false;
     }
-    ESP_LOGI(TAG, "Settings saved: power %ld, speed %ld, length %ld, stroke %ld",
+    ESP_LOGI(TAG, "Settings saved: power %ld, speed %ld, length %ld, stroke %ld, vibrate %ld",
              (long)machine_element_value(ELEMENT_POWER), (long)machine_element_value(ELEMENT_SPEED),
-             (long)machine_element_value(ELEMENT_LENGTH), (long)machine_element_value(ELEMENT_STROKE_INDEX));
+             (long)machine_element_value(ELEMENT_LENGTH), (long)machine_element_value(ELEMENT_STROKE_INDEX),
+             (long)machine_element_value(ELEMENT_VIBRATE));
     return true;
 }
 
@@ -169,11 +172,14 @@ bool machine_apply_button(machine_state_ctx_t *ctx, const button_event_t *ev)
 
     switch (ev->type) {
     case BUTTON_ROTARY:
-    case BUTTON_POWER: {
-        // The knob changes the active element; Power is set only from the manipulator's menu
+    case BUTTON_POWER:
+    case BUTTON_VIBRATE: {
+        // The knob changes the active element; Power and Vibrate are set only from the manipulator's menu
         int32_t active_key = g_machine_elements[ELEMENT_ACTIVE_INDEX].current_value;
         if (ev->type == BUTTON_POWER) {
             active_key = ELEMENT_POWER;
+        } else if (ev->type == BUTTON_VIBRATE) {
+            active_key = ELEMENT_VIBRATE;
         } else if (active_key < FIRST_KNOB_ELEMENT || active_key >= NUMBER_OF_DISPLAY_ELEMENTS) {
             active_key = FIRST_KNOB_ELEMENT;
         }

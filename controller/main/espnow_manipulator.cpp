@@ -94,7 +94,7 @@ static void enqueue_button_event(button_type_t type, int8_t delta)
  */
 static void handle_frame(const om_manipulator_frame_t *f)
 {
-    static uint8_t last_seq, last_rotary, last_auto, last_rotary_btn, last_power, last_save, last_setup, last_setup_cancel;
+    static uint8_t last_seq, last_rotary, last_auto, last_rotary_btn, last_power, last_vibrate, last_save, last_setup, last_setup_cancel;
 
     // Publish latest manipulator encoder to the ODrive control loop
     encoder_estimate_msg_t enc_msg = { .value = f->encoder_pos };
@@ -106,6 +106,7 @@ static void handle_frame(const om_manipulator_frame_t *f)
         last_auto = f->auto_presses;
         last_rotary_btn = f->rotary_presses;
         last_power = f->power_count;
+        last_vibrate = f->vibrate_count;
         last_save = f->save_count;
         last_setup = f->setup_count;
         last_setup_cancel = f->setup_cancel_count;
@@ -127,6 +128,12 @@ static void handle_frame(const om_manipulator_frame_t *f)
     last_power = f->power_count;
     if (power_clicks != 0) {
         enqueue_button_event(BUTTON_POWER, power_clicks);
+    }
+
+    int8_t vibrate_clicks = (int8_t)(f->vibrate_count - last_vibrate);
+    last_vibrate = f->vibrate_count;
+    if (vibrate_clicks != 0) {
+        enqueue_button_event(BUTTON_VIBRATE, vibrate_clicks);
     }
 
     if (f->save_count != last_save) {

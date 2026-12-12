@@ -13,6 +13,7 @@ extern uint8_t elements[OM_ELEMENT_COUNT];
 
 extern volatile bool linkUp;
 extern volatile int8_t linkRssi;   // weakest RSSI (dBm) of the controller's polls in the last second
+extern volatile uint8_t vibrateCount; // running Vibrate click count, turned by the menu's Vibrate page (sent as vibrate_count)
 extern volatile uint8_t powerCount;   // running Power click count, turned by the menu's Power page (sent as power_count)
 extern volatile uint8_t saveCount;    // running count of the menu's "Save settings" requests (sent as save_count)
 extern volatile uint8_t controllerSavedCount;   // the controller's saved_count: changes once it has saved

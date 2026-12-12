@@ -19,7 +19,8 @@ typedef enum {
     BUTTON_ROTARY = 0,
     BUTTON_ROTARY_BUTTON,
     BUTTON_POWER,               // Power clicks from the manipulator's menu (rotary_delta)
-    BUTTON_SAVE_SETTINGS,       // the manipulator's menu: store Power, Speed, Length and Stroke in NVS
+    BUTTON_VIBRATE,             // Vibrate clicks from the manipulator's menu (rotary_delta)
+    BUTTON_SAVE_SETTINGS,       // the manipulator's menu: store Power, Speed, Length, Stroke and Vibrate in NVS
     BUTTON_ODRIVE_SETUP,        // the manipulator's menu: "Set up ODrive" (see odrive_setup.h)
     BUTTON_ODRIVE_SETUP_CANCEL, // ... and stop it
     BUTTON_AUTO_BUTTON,
@@ -37,7 +38,7 @@ typedef enum {
 
 typedef struct {
     button_type_t type;
-    int8_t rotary_delta; // Only used when type is BUTTON_ROTARY or BUTTON_POWER
+    int8_t rotary_delta; // Only used when type is BUTTON_ROTARY, BUTTON_POWER or BUTTON_VIBRATE
 } button_event_t;
 
 typedef enum {
@@ -61,6 +62,7 @@ typedef enum {
     ELEMENT_ACTIVE_INDEX,
     ELEMENT_STATE_INDEX,
     ELEMENT_VBUS,
+    ELEMENT_VIBRATE,            // Auto's vibration: OM_VIBRATE_OFF, _LOW or _HIGH
     ELEMENT_COUNT
 } machine_element_key_t;
 

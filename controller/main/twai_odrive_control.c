@@ -113,6 +113,17 @@ static const char *TAG = "odrive-control";
 // it's soft, but the lag is the ODrive's own (about 20 ms) divided by it: 0.5 measured 38 ms.
 #define MANUAL_HANDLE_WEIGHT 0.75f
 
+// Auto's Vibrate (the menu's Off, Low, High): a fast buzz from the handle's position towards
+// Extended, with the stroke playing on top of it. It takes the first of the room in front of the
+// handle and the stroke gets the rest, so with the handle at the Extended end nothing moves; as the
+// handle comes away the buzz starts, then the stroke has room too. It's added after the Auto
+// limiter (which would smooth it away) and only to what the ODrive is sent.
+#define VIBRATE_HZ           15.0f   // the setpoints go at 200 Hz, so about 13 to a buzz
+#define VIBRATE_LOW_TURNS    0.03f   // peak to peak
+#define VIBRATE_HIGH_TURNS   0.06f   // at 15 Hz about 270 turns/s^2 at the peaks, under AUTO_ACCEL_MAX
+#define VIBRATE_START_TURNS  0.05f   // the handle this far from the Extended end before the buzz starts
+#define VIBRATE_RAMP_S       0.2f    // its size eases to what it should be with this time constant
+
 // MANUAL compliance: the carriage is soft to push by hand while the handle is free to follow it,
 // and stiff (the gains in odrive-s1-config.json) while the handle leads, or holds still against a push.
 // Stiffness runs 0 (soft gains) to 1 (stiff), log-scaled between the two.
@@ -159,6 +170,7 @@ typedef struct {
     int32_t speed_pct;
     int32_t length_pct;
     int32_t stroke_index;
+    int32_t vibrate;   // OM_VIBRATE_*
 } odrive_control_state_t;
 
 
@@ -853,6 +865,8 @@ void odrive_task(void *pvParameters) {
     bool stroke_changing = false;
     float last_target = EncoderEstimate;   // the last target sent; starts where the ODrive is
     bool auto_limiting = false;            // Auto's speed and acceleration limiter (AUTO_VEL_MAX...)
+    float vibrate_amp = 0.0f;              // Vibrate's size now (turns, peak to peak), easing to vibrate_want
+    float vibrate_phase = 0.0f;            // 0..1 through a buzz
     float lim_pos = 0.0f, lim_vel = 0.0f, lim_prev_desired = 0.0f;
     // Entering MANUAL from SYNCING, the ODrive sits a little off hold_position (the error it holds
     // the load with), and MANUAL's target lands on where it actually is. Ease the target over at
@@ -909,6 +923,7 @@ void odrive_task(void *pvParameters) {
         control.speed_pct = machine_element_value(ELEMENT_SPEED);
         control.length_pct = machine_element_value(ELEMENT_LENGTH);
         control.stroke_index = machine_element_value(ELEMENT_STROKE_INDEX);
+        control.vibrate = machine_element_value(ELEMENT_VIBRATE);
 
         TickType_t now_tick_loop = xTaskGetTickCount();
         uint32_t dt_ms = (uint32_t)((now_tick_loop - last_tick) * portTICK_PERIOD_MS);
@@ -975,6 +990,7 @@ void odrive_task(void *pvParameters) {
         float target = controller_target;
         float offset = 0.0f;
 
+        float vibrate_want = 0.0f;   // Vibrate's size for this pass: set in AUTO
         switch (control.machine_state) {
         case MACHINE_MANUAL:
             target = EncoderEstimate + MANUAL_HANDLE_WEIGHT * (controller_target - EncoderEstimate);
@@ -998,8 +1014,13 @@ void odrive_task(void *pvParameters) {
         case MACHINE_AUTO: {
             // The stroke runs from the handle position toward Extended; shorten it so it ends at
             // Extended at most, rather than being flattened against the clamp below
+            // Vibrate takes the first of the room in front of the handle (see VIBRATE_HZ), the stroke the rest
+            float room = fmaxf(EncoderExtended - controller_target, 0.0f);
+            float vibrate_size = control.vibrate == OM_VIBRATE_HIGH ? VIBRATE_HIGH_TURNS
+                               : control.vibrate == OM_VIBRATE_LOW  ? VIBRATE_LOW_TURNS : 0.0f;
+            vibrate_want = fminf(fmaxf(room - VIBRATE_START_TURNS, 0.0f), vibrate_size);
             float stroke_len = span * (control.length_pct / 100.0f);
-            stroke_len = fmaxf(fminf(stroke_len, EncoderExtended - controller_target), 0.0f);
+            stroke_len = fmaxf(fminf(stroke_len, room - vibrate_want), 0.0f);
             if (control.stroke_index != prev_stroke_index) {
                 prev_stroke_index = control.stroke_index;
                 stroke_changing = true;
@@ -1141,8 +1162,26 @@ void odrive_task(void *pvParameters) {
             }
         }
 
-        set_position(node, target);
-        ESP_LOGI(TAG, "Sending Odrive Target: %f (%f)", controller_target, target);
+        // Vibrate, on top of the target (see VIBRATE_HZ). Outside AUTO it eases away; it carries on
+        // only into SYNCING (stopping Auto), and is dropped at once in any other state.
+        float command = target;
+        {
+            float dt_s = (float)dt_ms / 1000.0f;
+            vibrate_amp += (vibrate_want - vibrate_amp) * (dt_s / (VIBRATE_RAMP_S + dt_s));
+            if (vibrate_want == 0.0f && vibrate_amp < 0.001f) {
+                vibrate_amp = 0.0f;
+            }
+            if (control.machine_state != MACHINE_AUTO && control.machine_state != MACHINE_SYNCING) {
+                vibrate_amp = 0.0f;
+            }
+            vibrate_phase = fmodf(vibrate_phase + VIBRATE_HZ * dt_s, 1.0f);
+            if (vibrate_amp > 0.0f) {
+                command += vibrate_amp * (1.0f - cosf(2.0f * (float)M_PI * vibrate_phase)) / 2.0f;
+                command = fminf(fmaxf(command, EncoderContracted), EncoderExtended);
+            }
+        }
+        set_position(node, command);
+        ESP_LOGI(TAG, "Sending Odrive Target: %f (%f)", controller_target, command);
 #if TRACK_DEBUG
         {
             static int64_t last_track_us = 0;

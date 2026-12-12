@@ -22,8 +22,8 @@
 
 #include <stdint.h>
 
-#define OM_PROTOCOL_VERSION   9      // bump on any layout change; frames with another version are ignored
-#define OM_ELEMENT_COUNT      7      // must equal ELEMENT_COUNT in machine_state.h and elements[] in omachine-manipulator
+#define OM_PROTOCOL_VERSION   10     // bump on any layout change; frames with another version are ignored
+#define OM_ELEMENT_COUNT      8      // must equal ELEMENT_COUNT in machine_state.h and elements[] in omachine-manipulator
 #define OM_POS_MAX            32767  // positions are scaled 0..OM_POS_MAX across the stroke
 #define OM_SYNC_TOLERANCE     0.02f  // handle and ODrive count as matched within this share of the stroke
 
@@ -35,6 +35,11 @@
 #define OM_ELEMENT_ACTIVE_INDEX   4
 #define OM_ELEMENT_STATE_INDEX    5
 #define OM_ELEMENT_BATTERY        6
+#define OM_ELEMENT_VIBRATE        7
+// elements[OM_ELEMENT_VIBRATE]: Auto's vibration, set from the manipulator's menu
+#define OM_VIBRATE_OFF            0
+#define OM_VIBRATE_LOW            1
+#define OM_VIBRATE_HIGH           2
 // elements[OM_ELEMENT_BATTERY] until the ODrive has reported its bus voltage: not shown
 #define OM_BATTERY_UNKNOWN        255
 
@@ -87,7 +92,7 @@
 #define OM_FLAG_AUTO_HELD     0x01   // main (auto) button currently held
 #define OM_FLAG_ROTARY_HELD   0x02   // rotary push button currently held
 
-// controller -> manipulator, 45 bytes
+// controller -> manipulator, 46 bytes
 typedef struct __attribute__((packed)) {
     uint8_t  version;                         // OM_PROTOCOL_VERSION
     uint8_t  seq;                             // increments every frame
@@ -107,7 +112,7 @@ typedef struct __attribute__((packed)) {
     char     stroke_name[OM_STROKE_NAME_LEN]; // its name, NUL-terminated
 } om_controller_frame_t;
 
-// manipulator -> controller, 12 bytes
+// manipulator -> controller, 13 bytes
 typedef struct __attribute__((packed)) {
     uint8_t  version;                         // OM_PROTOCOL_VERSION
     uint8_t  seq;                             // increments every frame
@@ -120,14 +125,15 @@ typedef struct __attribute__((packed)) {
     uint8_t  save_count;                      // running count of "Save settings" requests from the menu (wraps)
     uint8_t  setup_count;                     // running count of "Set up ODrive" start requests (wraps)
     uint8_t  setup_cancel_count;              // running count of requests to stop it (wraps)
+    uint8_t  vibrate_count;                   // running Vibrate click count from the manipulator's menu (wraps, like power_count)
 } om_manipulator_frame_t;
 
 #ifdef __cplusplus
-static_assert(sizeof(om_controller_frame_t) == 45, "controller frame layout");
-static_assert(sizeof(om_manipulator_frame_t) == 12, "manipulator frame layout");
+static_assert(sizeof(om_controller_frame_t) == 46, "controller frame layout");
+static_assert(sizeof(om_manipulator_frame_t) == 13, "manipulator frame layout");
 #else
-_Static_assert(sizeof(om_controller_frame_t) == 45, "controller frame layout");
-_Static_assert(sizeof(om_manipulator_frame_t) == 12, "manipulator frame layout");
+_Static_assert(sizeof(om_controller_frame_t) == 46, "controller frame layout");
+_Static_assert(sizeof(om_manipulator_frame_t) == 13, "manipulator frame layout");
 #endif
 
 #endif // OMACHINE_PROTOCOL_H

@@ -44,7 +44,7 @@ static const char *TAG = "link";
 #define RSSI_WINDOW_MS 1000                       // linkRssi is the weakest poll in each window
 #define LINK_IDLE_OFF_MS 120000                   // no polls for this long (or none since starting): turn off
 
-uint8_t elements[OM_ELEMENT_COUNT] = {0,0,0,0,0,0,0};
+uint8_t elements[OM_ELEMENT_COUNT] = {};
 
 typedef struct {
   uint8_t mac[ESP_NOW_ETH_ALEN];
@@ -59,6 +59,7 @@ static bool controllerPaired = false;
 volatile bool linkUp = false;
 volatile int8_t linkRssi = 0;
 volatile uint8_t powerCount = 0;
+volatile uint8_t vibrateCount = 0;
 volatile uint8_t saveCount = 0;
 volatile uint8_t controllerSavedCount = 0;
 volatile uint8_t setupCount = 0;
@@ -401,6 +402,7 @@ void linkTask(void *parameters)
       reply.encoder_pos = encoder_angle;
       reply.rotary_count = rotaryCount;
       reply.power_count = powerCount;
+      reply.vibrate_count = vibrateCount;
       reply.save_count = saveCount;
       reply.setup_count = setupCount;
       reply.setup_cancel_count = setupCancelCount;

@@ -321,12 +321,12 @@ static void drawMenuCountdownScreen()
 #define MENU_SAVE_TIMEOUT_MS 2000   // no answer from the controller by then: the save failed
 #define MENU_UPDATE_RESULT_MS 10000   // update and Wi-Fi results stay up longer: there's more to read
 #define MENU_WIFI_SETUP_TIMEOUT_MS 300000   // the setup network closes by itself after 5 minutes
-typedef enum { MENU_ITEM_POWER, MENU_ITEM_SAVE, MENU_ITEM_CALIBRATE, MENU_ITEM_ODRIVE_SETUP, MENU_ITEM_WIFI,
+typedef enum { MENU_ITEM_POWER, MENU_ITEM_VIBRATE, MENU_ITEM_SAVE, MENU_ITEM_CALIBRATE, MENU_ITEM_ODRIVE_SETUP, MENU_ITEM_WIFI,
                MENU_ITEM_UPDATE, MENU_ITEM_UPDATE_EXPERIMENTAL, MENU_ITEM_EXIT, MENU_ITEM_COUNT } MenuItem;
-static const char *menuItems[MENU_ITEM_COUNT] = {"Power", "Save settings", "Calibrate motor", "Set up ODrive",
+static const char *menuItems[MENU_ITEM_COUNT] = {"Power", "Vibrate", "Save settings", "Calibrate motor", "Set up ODrive",
                                                  "Wi-Fi setup", "Update firmware", "Try experimental", "Exit"};
 #define MENU_ROWS 5   // items on screen at once; the list scrolls to keep the selection in view
-typedef enum { MENU_PAGE_LIST, MENU_PAGE_POWER, MENU_PAGE_SAVING, MENU_PAGE_CALIBRATING, MENU_PAGE_WIFI_SETUP,
+typedef enum { MENU_PAGE_LIST, MENU_PAGE_POWER, MENU_PAGE_VIBRATE, MENU_PAGE_SAVING, MENU_PAGE_CALIBRATING, MENU_PAGE_WIFI_SETUP,
                MENU_PAGE_UPDATING, MENU_PAGE_SETUP_CONFIRM, MENU_PAGE_SETUP_RUNNING, MENU_PAGE_SETUP_STOP,
                MENU_PAGE_RESULT } MenuPage;
 #define SETUP_ACK_TIMEOUT_MS 3000   // "Set up ODrive" not answered by then: not started
@@ -402,6 +402,35 @@ static void drawPowerScreen(bool link, uint8_t power)
   img.setTextColor(TFT_DARKGREY, TFT_BLACK);
   img.setTextDatum(TC_DATUM);
   img.drawString(link ? "Turn, then press" : "No link", cx, 172);
+  img.pushSprite(0, 0);
+}
+
+// The Vibrate page: the knob turns vibrateCount, which the controller applies to its Vibrate
+// setting (OM_VIBRATE_OFF..HIGH); the page shows the controller's value back
+static void drawVibrateScreen(bool link, uint8_t vibrate)
+{
+  static const char *levels[] = {"Off", "Low", "High"};
+  const int16_t cx = tft.width() / 2;
+  img.fillSprite(TFT_BLACK);
+  img.setTextSize(1);
+  img.setFont(&Roboto_Light_24);
+  img.setTextColor(TFT_DARKGREY, TFT_BLACK);
+  img.setTextDatum(MC_DATUM);
+  img.drawString("Vibrate", cx, 55);
+  for (int i = 0; i <= OM_VIBRATE_HIGH; i++) {
+    if (link && i == vibrate) {
+      img.setFont(&Roboto_Light_24_Bold);
+      img.setTextColor(TFT_BLUE, TFT_BLACK);
+    } else {
+      img.setFont(&Roboto_Light_24);
+      img.setTextColor(TFT_LIGHTGREY, TFT_BLACK);
+    }
+    img.drawString(levels[i], cx, 92 + i * 28);
+  }
+  img.setFont(&Roboto_Light_16);
+  img.setTextColor(TFT_DARKGREY, TFT_BLACK);
+  img.setTextDatum(TC_DATUM);
+  img.drawString(link ? "Turn, then press" : "No link", cx, 178);
   img.pushSprite(0, 0);
 }
 
@@ -792,6 +821,8 @@ void displayTask(void *parameters)
   uint8_t menuSavedCountAtRequest = 0;
   bool menuPowerLink = false;
   uint8_t menuPowerShown = 0;
+  bool menuVibrateLink = false;
+  uint8_t menuVibrateShown = 0;
   int setupChoice = 0;              // confirm and stop pages: 0 the left answer, 1 the right
   bool setupAcked = false;          // the controller has taken the request (or one was running)
   bool setupSeenRunning = false;    // the controller has been seen in OM_STATE_ODRIVE_SETUP
@@ -869,6 +900,11 @@ void displayTask(void *parameters)
             menuPowerLink = linkUp;
             menuPowerShown = elements[OM_ELEMENT_POWER];
             menuRedraw = true;
+          } else if (menuSelected == MENU_ITEM_VIBRATE) {
+            menuPage = MENU_PAGE_VIBRATE;
+            menuVibrateLink = linkUp;
+            menuVibrateShown = elements[OM_ELEMENT_VIBRATE];
+            menuRedraw = true;
           } else if (menuSelected == MENU_ITEM_SAVE) {
             if (linkUp) {
               menuSavedCountAtRequest = controllerSavedCount;
@@ -921,6 +957,21 @@ void displayTask(void *parameters)
         if (link != menuPowerLink || power != menuPowerShown) {
           menuPowerLink = link;
           menuPowerShown = power;
+          menuRedraw = true;
+        }
+        if (presses > 0 || now - menuInputMs >= MENU_TIMEOUT_MS) {
+          close = true;
+        }
+      } else if (menuPage == MENU_PAGE_VIBRATE) {
+        bool link = linkUp;
+        if (turn != 0) {
+          if (link) vibrateCount = vibrateCount + turn;   // the controller keeps it within Off..High
+          menuInputMs = now;
+        }
+        uint8_t vibrate = elements[OM_ELEMENT_VIBRATE];
+        if (link != menuVibrateLink || vibrate != menuVibrateShown) {
+          menuVibrateLink = link;
+          menuVibrateShown = vibrate;
           menuRedraw = true;
         }
         if (presses > 0 || now - menuInputMs >= MENU_TIMEOUT_MS) {
@@ -1067,8 +1118,10 @@ void displayTask(void *parameters)
           drawMenuScreen(menuSelected);
         } else if (menuPage == MENU_PAGE_POWER) {
           drawPowerScreen(menuPowerLink, menuPowerShown);
+        } else if (menuPage == MENU_PAGE_VIBRATE) {
+          drawVibrateScreen(menuVibrateLink, menuVibrateShown);
         } else if (menuPage == MENU_PAGE_SAVING) {
-          drawMessageScreen("Saving", TFT_LIGHTGREY, "Power, speed, length", "and stroke");
+          drawMessageScreen("Saving", TFT_LIGHTGREY, "Power, speed, length,", "stroke and vibrate");
         } else if (menuPage == MENU_PAGE_WIFI_SETUP) {
           drawMessageScreen("Wi-Fi setup", TFT_LIGHTGREY, "Join " WIFI_SETUP_SSID, "then open " WIFI_SETUP_ADDRESS);
         } else if (menuPage == MENU_PAGE_UPDATING) {
