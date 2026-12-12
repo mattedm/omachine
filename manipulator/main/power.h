@@ -44,6 +44,10 @@ void power_set_hold(bool on);
 // light (red: button line released, yellow: still pressed) and then sleeps until USB is plugged in.
 void power_off_now();
 
+// Restarts the board without turning it off, even from the battery: the latch is held through the
+// reset, and power_wait_for_on then returns true at once (after a firmware update, say)
+void power_restart_staying_on();
+
 ChargeState power_charge_state();
 
 // Battery charge estimated from its voltage, 0-100. Reads a little high while charging.

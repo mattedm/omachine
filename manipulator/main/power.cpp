@@ -6,6 +6,7 @@
 #include "inputs.h"
 #include "motor_task.h"
 #include "display_task.h"
+#include "firmware_valid.h"
 
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -16,6 +17,7 @@
 #include "esp_system.h"
 #include "esp_timer.h"
 #include "esp_sleep.h"
+#include "esp_attr.h"
 #include "hal/usb_serial_jtag_ll.h"
 
 #include <math.h>
@@ -44,6 +46,12 @@ static float socVolts = 0.0f;              // battery voltage averaged over abou
 static volatile float shownPercent = -1;   // the percentage reported; < 0 until there is a battery
 static volatile bool motorLimited = false;
 static volatile bool shuttingDown = false;
+
+// Set by power_restart_staying_on: survives the software reset (not a power cycle), so the next
+// boot knows it was restarted on purpose and keeps the power on without the button
+#define STAY_ON_MAGIC 0x5354594fu
+static RTC_NOINIT_ATTR uint32_t stayOnAfterRestart;
+static bool restartedStayingOn = false;
 
 static bool onUsbPower()
 {
@@ -242,11 +250,15 @@ void power_init()
   inputs.mode = GPIO_MODE_INPUT;
   ESP_ERROR_CHECK(gpio_config(&inputs));
 
-  gpio_hold_dis(POWER_HOLD_PIN);   // held low through deep sleep by power_off_now
-  gpio_hold_dis(LCD_BL_PIN);
+  restartedStayingOn = reason == ESP_RST_SW && stayOnAfterRestart == STAY_ON_MAGIC;
+  stayOnAfterRestart = 0;
 
-  // From the battery, the latch waits for power_wait_for_on: the button holds the regulator on meanwhile
-  gpio_set_level(POWER_HOLD_PIN, onUsbPower() ? 1 : 0);
+  // From the battery, the latch waits for power_wait_for_on: the button holds the regulator on
+  // meanwhile. After power_restart_staying_on it was held high through the restart: keep it so.
+  // Set the level before letting go of the hold (power_off_now holds it low through deep sleep).
+  gpio_set_level(POWER_HOLD_PIN, (onUsbPower() || restartedStayingOn) ? 1 : 0);
+  gpio_hold_dis(POWER_HOLD_PIN);
+  gpio_hold_dis(LCD_BL_PIN);
   gpio_config_t hold = {};
   hold.pin_bit_mask = 1ULL << POWER_HOLD_PIN;
   hold.mode = GPIO_MODE_OUTPUT;
@@ -289,8 +301,20 @@ static void releaseUsbPullup()
 // After the latch is let go, VBUS's 10 uF has to drain through D2 and R20 before EN goes low
 #define POWER_DOWN_WAIT_MS 3000
 
+void power_restart_staying_on()
+{
+  stayOnAfterRestart = STAY_ON_MAGIC;
+  gpio_set_level(POWER_HOLD_PIN, 1);
+  gpio_hold_en(POWER_HOLD_PIN);   // keeps the latch high through the reset, so the battery stays connected
+  esp_restart();
+}
+
 void power_off_now()
 {
+  // Turning off on purpose shows a new image works, so it isn't rolled back at the next start
+  // (from the battery, the first boot after an update may turn off before the link or the
+  // fallback timer has marked it good)
+  firmware_mark_valid("turned off");
   releaseUsbPullup();
   gpio_set_level(POWER_HOLD_PIN, 0);
   gpio_set_level(MOTOR_SLEEP_PIN, 0);
@@ -336,6 +360,11 @@ void power_off_now()
 
 bool power_wait_for_on()
 {
+  if (restartedStayingOn) {
+    ESP_LOGI(TAG, "Restarted by the firmware: staying on");
+    setButtonLight(BUTTON_LIGHT_BLUE);
+    return true;
+  }
   if (onUsbPower()) {
     return true;   // USB keeps the regulator on; main decides between the charging screen and starting
   }

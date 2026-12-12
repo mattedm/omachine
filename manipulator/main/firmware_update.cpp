@@ -3,6 +3,7 @@
 
 #include "firmware_update.h"
 #include "link_task.h"
+#include "power.h"
 #include "omachine_update_protocol.h"
 
 #include <stdio.h>
@@ -185,6 +186,9 @@ bool wifiStoredSsid(char *ssid, size_t len)
 
 static bool joinWifi()
 {
+  if (xEventGroupGetBits(s_wifiEvents) & WIFI_CONNECTED_BIT) {
+    return true;   // still on it from checking for updates (when the controller was already up to date)
+  }
   char ssid[33] = {}, pass[65] = {};
   if (!loadWifi(ssid, sizeof(ssid), pass, sizeof(pass))) {
     return false;
@@ -217,6 +221,7 @@ static void leaveWifi()
 {
   s_joining = false;
   esp_wifi_disconnect();
+  xEventGroupClearBits(s_wifiEvents, WIFI_CONNECTED_BIT);   // don't wait for the event: the next join must connect afresh
   vTaskDelay(pdMS_TO_TICKS(200));
   linkRadioRestore();
 }
@@ -567,7 +572,7 @@ static void updateTask(void *arg)
     }
     finish(true, "Updated", "Restarting...");
     vTaskDelay(pdMS_TO_TICKS(3000));
-    esp_restart();
+    power_restart_staying_on();   // a plain restart would let go of the latch and turn it off on the battery
   }
   finish(true, "Controller updated", controllerDesc.version);
   vTaskDelete(nullptr);
