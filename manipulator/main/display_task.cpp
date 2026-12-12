@@ -322,9 +322,9 @@ static void drawMenuCountdownScreen()
 #define MENU_UPDATE_RESULT_MS 10000   // update and Wi-Fi results stay up longer: there's more to read
 #define MENU_WIFI_SETUP_TIMEOUT_MS 300000   // the setup network closes by itself after 5 minutes
 typedef enum { MENU_ITEM_POWER, MENU_ITEM_SAVE, MENU_ITEM_CALIBRATE, MENU_ITEM_ODRIVE_SETUP, MENU_ITEM_WIFI,
-               MENU_ITEM_UPDATE, MENU_ITEM_EXIT, MENU_ITEM_COUNT } MenuItem;
+               MENU_ITEM_UPDATE, MENU_ITEM_UPDATE_EXPERIMENTAL, MENU_ITEM_EXIT, MENU_ITEM_COUNT } MenuItem;
 static const char *menuItems[MENU_ITEM_COUNT] = {"Power", "Save settings", "Calibrate motor", "Set up ODrive",
-                                                 "Wi-Fi setup", "Update firmware", "Exit"};
+                                                 "Wi-Fi setup", "Update firmware", "Try experimental", "Exit"};
 #define MENU_ROWS 5   // items on screen at once; the list scrolls to keep the selection in view
 typedef enum { MENU_PAGE_LIST, MENU_PAGE_POWER, MENU_PAGE_SAVING, MENU_PAGE_CALIBRATING, MENU_PAGE_WIFI_SETUP,
                MENU_PAGE_UPDATING, MENU_PAGE_SETUP_CONFIRM, MENU_PAGE_SETUP_RUNNING, MENU_PAGE_SETUP_STOP,
@@ -884,8 +884,8 @@ void displayTask(void *parameters)
             wifiSetupStart();
             menuPage = MENU_PAGE_WIFI_SETUP;
             menuRedraw = true;
-          } else if (menuSelected == MENU_ITEM_UPDATE) {
-            firmwareUpdateStart();
+          } else if (menuSelected == MENU_ITEM_UPDATE || menuSelected == MENU_ITEM_UPDATE_EXPERIMENTAL) {
+            firmwareUpdateStart(menuSelected == MENU_ITEM_UPDATE_EXPERIMENTAL);
             menuPage = MENU_PAGE_UPDATING;
             menuUpdatePctShown = -2;
             menuRedraw = true;

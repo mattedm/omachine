@@ -223,9 +223,13 @@ static void leaveWifi()
 
 // ---- Downloads ------------------------------------------------------------------------------
 
+// Set by firmwareUpdateStart: the stable release's address or the experimental one's
+static const char *s_baseUrl = CONFIG_OM_UPDATE_URL;
+static bool s_experimental = false;
+
 static void imageUrl(char *url, size_t len, const char *file)
 {
-  snprintf(url, len, "%s/%s", CONFIG_OM_UPDATE_URL, file);
+  snprintf(url, len, "%s/%s", s_baseUrl, file);
 }
 
 static void httpConfig(esp_http_client_config_t *cfg, const char *url)
@@ -452,9 +456,10 @@ static void updateTask(void *arg)
 {
   char why[48] = {};
   char ssid[33];
-  const char *volatile baseUrl = CONFIG_OM_UPDATE_URL;   // volatile: checked at run time, not folded away
+  const char *volatile baseUrl = s_baseUrl;   // volatile: checked at run time, not folded away
   if (strstr(baseUrl, "OWNER/REPO")) {
-    finish(false, "No update address", "Set OM_UPDATE_URL first");
+    finish(false, "No update address",
+           s_experimental ? "Set OM_UPDATE_URL_EXPERIMENTAL" : "Set OM_UPDATE_URL first");
     vTaskDelete(nullptr);
   }
   if (!wifiStoredSsid(ssid, sizeof(ssid))) {
@@ -507,7 +512,8 @@ static void updateTask(void *arg)
   }
   bool controllerNew = strcmp(controllerDesc.version, controllerVersion) != 0;
   bool ownNew = strcmp(ownDesc.version, esp_app_get_description()->version) != 0;
-  ESP_LOGI(TAG, "Release: controller %s%s, manipulator %s%s", controllerDesc.version, controllerNew ? " (new)" : "",
+  ESP_LOGI(TAG, "%s: controller %s%s, manipulator %s%s", s_experimental ? "Experimental" : "Release",
+           controllerDesc.version, controllerNew ? " (new)" : "",
            ownDesc.version, ownNew ? " (new)" : "");
   if (!controllerNew && !ownNew) {
     leaveWifi();
@@ -567,11 +573,14 @@ static void updateTask(void *arg)
   vTaskDelete(nullptr);
 }
 
-void firmwareUpdateStart()
+void firmwareUpdateStart(bool experimental)
 {
   if (updateState == UPDATE_RUNNING) {
     return;
   }
+  s_experimental = experimental;
+  s_baseUrl = experimental ? CONFIG_OM_UPDATE_URL_EXPERIMENTAL : CONFIG_OM_UPDATE_URL;
+  ESP_LOGI(TAG, "Updating from %s", s_baseUrl);
   updateState = UPDATE_RUNNING;
   updateProgress = -1;
   s_step[0] = 0;

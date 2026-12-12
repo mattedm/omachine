@@ -36,7 +36,7 @@ docs/           the stroke graph
 - **Auto.** The main button switches between Manual and the selected stroke. Pressing the knob
   steps through Speed, Length and Stroke, and turning it changes them. Holding the knob opens
   the menu: Power (the motor's current limit), Save settings (as the start-up defaults),
-  Calibrate motor (the handle's), Set up ODrive, Wi-Fi setup and Update firmware.
+  Calibrate motor (the handle's), Set up ODrive, Wi-Fi setup, Update firmware and Try experimental.
 - **Faults.** If the ODrive stops, the handle shows why ("Supply voltage low", for example),
   what to check and the supply voltage. The controller retries a few times; after that, the
   main button retries.
@@ -66,7 +66,9 @@ After the first flash over USB, both boards update over the air from the handle'
 repository's latest release, installs its own, and passes the controller's image on over
 ESP-NOW. To make a release, tag the repository (e.g. `v1.4`), run
 `manipulator/tools/make_release.sh` with ESP-IDF activated, and attach both images to a GitHub
-release (the script shows the `gh release create` line).
+release (the script shows the `gh release create` line). **Try experimental** installs test
+builds from the `experimental` branch instead (see the [manipulator's README](manipulator/README.md)),
+and **Update firmware** goes back to the stable release.
 
 ## The ODrive
 

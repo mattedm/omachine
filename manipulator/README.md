@@ -41,7 +41,7 @@ idf.py -p /dev/ttyACM0 flash
 - **Knob:** pressing it steps through Speed, Length and Stroke; turning it changes the
   highlighted one.
 - **Menu:** hold the knob for 3 s. It has Power (the ODrive's current limit), Save settings (as
-  the start-up defaults), Calibrate motor, Set up ODrive, Wi-Fi setup, Update firmware and Exit.
+  the start-up defaults), Calibrate motor, Set up ODrive, Wi-Fi setup, Update firmware, Try experimental and Exit.
 - **Faults:** if the ODrive stops, the screen shows the cause, what to check, any other errors,
   the supply voltage, and "Retrying..." or "Press to retry".
 
@@ -57,6 +57,13 @@ To make a release, commit and tag the repository (e.g. `git tag v1.4`), then, wi
 activated, run [`tools/make_release.sh`](tools/make_release.sh). It builds this project and the
 controller into `release/`, and the version both boards compare is the tag. Attach both files to
 a GitHub release (the script shows the `gh release create` line).
+
+**Try experimental** does the same from a pre-release tagged `experimental`
+(`OM_UPDATE_URL_EXPERIMENTAL`), for trying changes from the `experimental` branch without making a
+release. Commit and push on that branch, run `tools/make_release.sh --experimental`, and upload
+the two files with the `gh` lines it shows; they replace the previous experimental files, and the
+stable release isn't touched. Both boards install any version other than their own, so
+**Update firmware** takes them back to the stable release afterwards.
 
 ## How it works
 

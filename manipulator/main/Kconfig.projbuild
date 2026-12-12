@@ -8,4 +8,13 @@ config OM_UPDATE_URL
         trailing slash. For a GitHub repository, its latest release's download URL:
         https://github.com/<owner>/<repo>/releases/latest/download
 
+config OM_UPDATE_URL_EXPERIMENTAL
+    string "Experimental firmware download URL"
+    default "https://github.com/mattedm/omachine/releases/download/experimental"
+    help
+        Where the menu's "Try experimental" fetches manipulator.bin and controller.bin, with no
+        trailing slash. For a GitHub repository, the download URL of a pre-release tagged
+        "experimental" (GitHub's "latest" never points at a pre-release):
+        https://github.com/<owner>/<repo>/releases/download/experimental
+
 endmenu

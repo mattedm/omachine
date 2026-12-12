@@ -968,6 +968,8 @@ CONFIG_PARTITION_TABLE_MD5=y
 #
 # default:
 CONFIG_OM_UPDATE_URL="https://github.com/mattedm/omachine/releases/latest/download"
+# default:
+CONFIG_OM_UPDATE_URL_EXPERIMENTAL="https://github.com/mattedm/omachine/releases/download/experimental"
 # end of omachine manipulator
 
 #

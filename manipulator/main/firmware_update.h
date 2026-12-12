@@ -1,7 +1,9 @@
 // SPDX-FileCopyrightText: 2026 MattEdm
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Firmware updates from the menu: the Wi-Fi setup page, and "Update firmware", which fetches
-// controller.bin and manipulator.bin from CONFIG_OM_UPDATE_URL (a GitHub release's download URL).
+// controller.bin and manipulator.bin from CONFIG_OM_UPDATE_URL (a GitHub release's download URL),
+// and "Try experimental", which does the same from CONFIG_OM_UPDATE_URL_EXPERIMENTAL. Any version
+// other than the running one is installed, so "Update firmware" also goes back from experimental.
 //
 // An update first asks the controller for its version (omachine_update_protocol.h, which works
 // across protocol versions). If controller.bin is a different version, it's downloaded into this
@@ -38,4 +40,5 @@ extern volatile uint32_t updateStepCount; // changes whenever updateStep() does
 const char *updateStep();                // what it's doing now
 const char *updateResultTitle();         // once DONE or FAILED
 const char *updateResultLine();
-void firmwareUpdateStart();
+// From the stable release, or with 'experimental' from the experimental pre-release
+void firmwareUpdateStart(bool experimental = false);

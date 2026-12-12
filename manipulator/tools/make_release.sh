@@ -10,7 +10,18 @@
 # Then attach both files to a GitHub release, e.g.
 #   gh release create v1.2 release/manipulator.bin release/controller.bin --title v1.2
 # The menu's "Update firmware" fetches them from CONFIG_OM_UPDATE_URL (.../releases/latest/download).
+#
+# --experimental: for the menu's "Try experimental" instead. Build from the experimental branch
+# (committed, but no version tag needed) and the files go to a pre-release tagged "experimental",
+# whose files are replaced each time; the stable release is left alone. It fetches them from
+# CONFIG_OM_UPDATE_URL_EXPERIMENTAL (.../releases/download/experimental).
 set -euo pipefail
+experimental=0
+case "${1:-}" in
+    --experimental) experimental=1 ;;
+    "") ;;
+    *) echo "Usage: $0 [--experimental]" >&2; exit 1 ;;
+esac
 here="$(cd "$(dirname "$0")/.." && pwd)"
 controller="${CONTROLLER_DIR:-$here/../controller}"
 # ESP-IDF's activate script won't run from inside another script (it takes this script's name to
@@ -33,3 +44,17 @@ cp "$controller/build/omachine-controller.bin" "$here/release/controller.bin"
 echo "manipulator: $(git -C "$here" describe --always --tags --dirty)"
 echo "controller:  $(git -C "$controller" describe --always --tags --dirty)"
 ls -l "$here/release"
+
+if [ "$experimental" = 1 ]; then
+    commit="$(git -C "$here" rev-parse HEAD)"
+    branch="$(git -C "$here" rev-parse --abbrev-ref HEAD)"
+    echo
+    echo "Experimental build of $branch at ${commit:0:7}. Push the branch, then publish with:"
+    echo "  gh release view experimental >/dev/null 2>&1 || gh release create experimental --prerelease --target $commit --title Experimental --notes \"Test builds\""
+    echo "  gh release upload experimental --clobber release/manipulator.bin release/controller.bin"
+    echo "  gh release edit experimental --notes \"$branch at ${commit:0:7}\""
+else
+    echo
+    echo "Publish with (after pushing the tag):"
+    echo "  gh release create <tag> release/manipulator.bin release/controller.bin --title <tag>"
+fi
