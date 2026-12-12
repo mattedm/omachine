@@ -406,10 +406,10 @@ static void drawPowerScreen(bool link, uint8_t power)
 }
 
 // The Vibrate page: the knob turns vibrateCount, which the controller applies to its Vibrate
-// setting (OM_VIBRATE_OFF..HIGH); the page shows the controller's value back
+// setting (OM_VIBRATE_OFF, _LOW, _MEDIUM, _HIGH); the page shows the controller's value back
 static void drawVibrateScreen(bool link, uint8_t vibrate)
 {
-  static const char *levels[] = {"Off", "Low", "High"};
+  static const char *levels[] = {"Off", "Low", "Medium", "High"};
   const int16_t cx = tft.width() / 2;
   img.fillSprite(TFT_BLACK);
   img.setTextSize(1);
@@ -425,12 +425,12 @@ static void drawVibrateScreen(bool link, uint8_t vibrate)
       img.setFont(&Roboto_Light_24);
       img.setTextColor(TFT_LIGHTGREY, TFT_BLACK);
     }
-    img.drawString(levels[i], cx, 92 + i * 28);
+    img.drawString(levels[i], cx, 84 + i * 26);
   }
   img.setFont(&Roboto_Light_16);
   img.setTextColor(TFT_DARKGREY, TFT_BLACK);
   img.setTextDatum(TC_DATUM);
-  img.drawString(link ? "Turn, then press" : "No link", cx, 178);
+  img.drawString(link ? "Turn, then press" : "No link", cx, 182);
   img.pushSprite(0, 0);
 }
 

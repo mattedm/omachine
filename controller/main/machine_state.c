@@ -33,8 +33,8 @@ machine_element_t g_machine_elements[ELEMENT_COUNT] = {
     [ELEMENT_STROKE_INDEX] = {"StrokeIndex", true, 3, STROKE_COUNT - 1, true, false, true},
     [ELEMENT_ACTIVE_INDEX] = {"ActiveElementIndex", false, 1, NUMBER_OF_DISPLAY_ELEMENTS - 1, false, false, true},
     [ELEMENT_STATE_INDEX] = {"MachineStateIndex", false, MACHINE_INITIAL, MACHINE_ODRIVE_FAULT, false, false, true},
-    [ELEMENT_VBUS] = {"VBus", false, OM_BATTERY_UNKNOWN, 100, false, true, true},
-    [ELEMENT_VIBRATE] = {"Vibrate", false, OM_VIBRATE_OFF, OM_VIBRATE_HIGH, false, false, true},  // battery percent (6S), from VBus; unknown until the ODrive reports it
+    [ELEMENT_VBUS] = {"VBus", false, OM_BATTERY_UNKNOWN, 100, false, true, true},  // battery percent (6S), from VBus; unknown until the ODrive reports it
+    [ELEMENT_VIBRATE] = {"Vibrate", false, OM_VIBRATE_OFF, OM_VIBRATE_HIGH, false, false, true},  // Auto's buzz, set from the manipulator's menu
 };
 
 float inter_point(float xa, float xb, float ya, float yb, float xc)

@@ -40,12 +40,12 @@ idf.py -p /dev/ttyACM0 flash
 - **Main button:** switches between Manual and Auto.
 - **Knob:** pressing it steps through Speed, Length and Stroke; turning it changes the
   highlighted one.
-- **Menu:** hold the knob for 2 s. It has Power (the ODrive's current limit), Vibrate (Off, Low
-  or High: see below), Save settings (as the start-up defaults), Calibrate motor, Set up ODrive, Wi-Fi setup, Update firmware, Try experimental and Exit.
+- **Menu:** hold the knob for 2 s. It has Power (the ODrive's current limit), Vibrate (Off, Low,
+  Medium or High: see below), Save settings (as the start-up defaults), Calibrate motor, Set up ODrive, Wi-Fi setup, Update firmware, Try experimental and Exit.
 - **Vibrate:** in Auto, a fast buzz under the stroke. It takes the first of the room in front of the
   handle and the stroke plays in the rest: with the handle at the end of its travel nothing moves,
-  coming away from it starts the buzz, and further still the stroke plays on top as usual. Low
-  and High set how big the buzz is. Save settings keeps it.
+  coming away from it starts the buzz, and further still the stroke plays on top as usual. Low,
+  Medium and High set how big the buzz is. Save settings keeps it.
 - **Faults:** if the ODrive stops, the screen shows the cause, what to check, any other errors,
   the supply voltage, and "Retrying..." or "Press to retry".
 

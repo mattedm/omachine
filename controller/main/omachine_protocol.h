@@ -39,7 +39,8 @@
 // elements[OM_ELEMENT_VIBRATE]: Auto's vibration, set from the manipulator's menu
 #define OM_VIBRATE_OFF            0
 #define OM_VIBRATE_LOW            1
-#define OM_VIBRATE_HIGH           2
+#define OM_VIBRATE_MEDIUM         2
+#define OM_VIBRATE_HIGH           3
 // elements[OM_ELEMENT_BATTERY] until the ODrive has reported its bus voltage: not shown
 #define OM_BATTERY_UNKNOWN        255
 

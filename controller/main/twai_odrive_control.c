@@ -113,13 +113,14 @@ static const char *TAG = "odrive-control";
 // it's soft, but the lag is the ODrive's own (about 20 ms) divided by it: 0.5 measured 38 ms.
 #define MANUAL_HANDLE_WEIGHT 0.75f
 
-// Auto's Vibrate (the menu's Off, Low, High): a fast buzz from the handle's position towards
+// Auto's Vibrate (the menu's Off, Low, Medium, High): a fast buzz from the handle's position towards
 // Extended, with the stroke playing on top of it. It takes the first of the room in front of the
 // handle and the stroke gets the rest, so with the handle at the Extended end nothing moves; as the
 // handle comes away the buzz starts, then the stroke has room too. It's added after the Auto
 // limiter (which would smooth it away) and only to what the ODrive is sent.
 #define VIBRATE_HZ           15.0f   // the setpoints go at 200 Hz, so about 13 to a buzz
-#define VIBRATE_LOW_TURNS    0.03f   // peak to peak
+#define VIBRATE_LOW_TURNS    0.015f  // peak to peak
+#define VIBRATE_MEDIUM_TURNS 0.03f
 #define VIBRATE_HIGH_TURNS   0.06f   // at 15 Hz about 270 turns/s^2 at the peaks, under AUTO_ACCEL_MAX
 #define VIBRATE_START_TURNS  0.05f   // the handle this far from the Extended end before the buzz starts
 #define VIBRATE_RAMP_S       0.2f    // its size eases to what it should be with this time constant
@@ -1016,8 +1017,9 @@ void odrive_task(void *pvParameters) {
             // Extended at most, rather than being flattened against the clamp below
             // Vibrate takes the first of the room in front of the handle (see VIBRATE_HZ), the stroke the rest
             float room = fmaxf(EncoderExtended - controller_target, 0.0f);
-            float vibrate_size = control.vibrate == OM_VIBRATE_HIGH ? VIBRATE_HIGH_TURNS
-                               : control.vibrate == OM_VIBRATE_LOW  ? VIBRATE_LOW_TURNS : 0.0f;
+            float vibrate_size = control.vibrate == OM_VIBRATE_HIGH   ? VIBRATE_HIGH_TURNS
+                               : control.vibrate == OM_VIBRATE_MEDIUM ? VIBRATE_MEDIUM_TURNS
+                               : control.vibrate == OM_VIBRATE_LOW    ? VIBRATE_LOW_TURNS : 0.0f;
             vibrate_want = fminf(fmaxf(room - VIBRATE_START_TURNS, 0.0f), vibrate_size);
             float stroke_len = span * (control.length_pct / 100.0f);
             stroke_len = fmaxf(fminf(stroke_len, room - vibrate_want), 0.0f);

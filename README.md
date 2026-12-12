@@ -35,8 +35,8 @@ docs/           the stroke graph
   motor follows it; it stiffens again once the handle leads.
 - **Auto.** The main button switches between Manual and the selected stroke. Pressing the knob
   steps through Speed, Length and Stroke, and turning it changes them. Holding the knob opens
-  the menu: Power (the motor's current limit), Vibrate (Off, Low or High: a buzz under Auto's
-  stroke), Save settings (as the start-up defaults),
+  the menu: Power (the motor's current limit), Vibrate (Off, Low, Medium or High: a buzz
+  under Auto's stroke), Save settings (as the start-up defaults),
   Calibrate motor (the handle's), Set up ODrive, Wi-Fi setup, Update firmware and Try experimental.
 - **Faults.** If the ODrive stops, the handle shows why ("Supply voltage low", for example),
   what to check and the supply voltage. The controller retries a few times; after that, the
