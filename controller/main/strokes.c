@@ -73,7 +73,7 @@ static float stroke_crescendo(uint32_t millis, float length)
 }
 
 // Slow out to full (1.2 s), quick return (0.3 s)
-static float stroke_slow_in(uint32_t millis, float length)
+static float stroke_slow_out(uint32_t millis, float length)
 {
     uint32_t t = millis % 1500u;
     float d = (t < 1200u) ? (1.0f - cosf((float)M_PI * t / 1200.0f)) / 2.0f
@@ -314,7 +314,7 @@ static const stroke_entry_t s_strokes[STROKE_COUNT] = {
     [STROKE_CLASSIC] = {"Classic", stroke_classic},
     [STROKE_TEASE] = {"Tease", stroke_tease},
     [STROKE_CRESCENDO] = {"Crescendo", stroke_crescendo},
-    [STROKE_SLOW_IN] = {"Slow In", stroke_slow_in},
+    [STROKE_SLOW_OUT] = {"Slow Out", stroke_slow_out},
     [STROKE_HEARTBEAT] = {"Heartbeat", stroke_heartbeat},
     [STROKE_BREATHING] = {"Breathing", stroke_breathing},
     [STROKE_WANDER] = {"Wander", stroke_wander},
