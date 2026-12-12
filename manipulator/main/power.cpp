@@ -18,6 +18,7 @@
 #include "esp_timer.h"
 #include "esp_sleep.h"
 #include "esp_attr.h"
+#include "esp_rtc_time.h"
 #include "hal/usb_serial_jtag_ll.h"
 
 #include <math.h>
@@ -358,6 +359,16 @@ void power_off_now()
   esp_deep_sleep_start();
 }
 
+// How long the button has been held to turn on: since power-up. esp_timer only starts just before
+// app_main, about 0.3 s after the press powered the chip (boot ROM, bootloader checking the image),
+// so the RTC counter, which starts at power-up, is used then. After any other reset it keeps
+// counting from before, so esp_timer it is.
+int64_t power_on_hold_elapsed_us()
+{
+  static const bool poweredUp = esp_reset_reason() == ESP_RST_POWERON;
+  return poweredUp ? (int64_t)esp_rtc_get_time_us() : esp_timer_get_time();
+}
+
 bool power_wait_for_on()
 {
   if (restartedStayingOn) {
@@ -368,9 +379,10 @@ bool power_wait_for_on()
   if (onUsbPower()) {
     return true;   // USB keeps the regulator on; main decides between the charging screen and starting
   }
-  // Timed from boot, so the time the chip takes to start counts towards the hold
+  // Timed from power-up, so the time the chip takes to start counts towards the hold
+  ESP_LOGI(TAG, "Started %lld ms after power-up", power_on_hold_elapsed_us() / 1000);
   while (autoButton.pressed) {
-    if (esp_timer_get_time() >= (int64_t)POWER_ON_HOLD_MS * 1000) {
+    if (power_on_hold_elapsed_us() >= (int64_t)POWER_ON_HOLD_MS * 1000) {
       gpio_set_level(POWER_HOLD_PIN, 1);
       setButtonLight(BUTTON_LIGHT_BLUE);   // latched: the button can be let go
       ESP_LOGI(TAG, "Held for %d ms: on", POWER_ON_HOLD_MS);
