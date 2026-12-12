@@ -263,27 +263,35 @@ static float stroke_ramp_up(uint32_t millis, float length)
     return length * (1.0f - cosf(2.0f * (float)M_PI * phase)) / 2.0f;
 }
 
-// Out, a small fast tremble while held at the deepest point, back, and a short rest
+// Out, a small fast tremble while held at the deepest point, back, and a short rest. Flipped: the
+// tremble is at the start of the stroke (the handle's position) and the rest at the far end
 #define FLUTTER_OUT_S     0.6f
 #define FLUTTER_HOLD_S    1.25f    // 10 trembles at 8 Hz: ends back at full depth
 #define FLUTTER_HZ        8.0f
 #define FLUTTER_DEPTH     0.08f    // how far each tremble comes back from full depth
 #define FLUTTER_REST_S    0.3f
-static float stroke_flutter(uint32_t millis, float length)
+// The unflipped shape, 0..1: out, tremble at 1, back, rest at 0
+static float flutter_depth(float t_s)
 {
-    float t = fmodf(millis / 1000.0f, 2.0f * FLUTTER_OUT_S + FLUTTER_HOLD_S + FLUTTER_REST_S);
+    float t = fmodf(t_s, 2.0f * FLUTTER_OUT_S + FLUTTER_HOLD_S + FLUTTER_REST_S);
     if (t < FLUTTER_OUT_S) {
-        return length * ease(t / FLUTTER_OUT_S);
+        return ease(t / FLUTTER_OUT_S);
     }
     t -= FLUTTER_OUT_S;
     if (t < FLUTTER_HOLD_S) {
-        return length * (1.0f - FLUTTER_DEPTH * (1.0f - cosf(2.0f * (float)M_PI * FLUTTER_HZ * t)) / 2.0f);
+        return 1.0f - FLUTTER_DEPTH * (1.0f - cosf(2.0f * (float)M_PI * FLUTTER_HZ * t)) / 2.0f;
     }
     t -= FLUTTER_HOLD_S;
     if (t < FLUTTER_OUT_S) {
-        return length * (1.0f - ease(t / FLUTTER_OUT_S));
+        return 1.0f - ease(t / FLUTTER_OUT_S);
     }
     return 0.0f;
+}
+
+static float stroke_flutter(uint32_t millis, float length)
+{
+    // Strokes start at 0 and at rest: start the cycle where the tremble starts, at the start of the stroke
+    return length * (1.0f - flutter_depth(millis / 1000.0f + FLUTTER_OUT_S));
 }
 
 // Ocean swell: 1.6 s waves whose height builds and falls in sets over 16 s, with a light chop
