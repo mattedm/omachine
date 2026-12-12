@@ -148,15 +148,32 @@ static float ease(float u)
     return (1.0f - cosf((float)M_PI * u)) / 2.0f;
 }
 
-// A dropped ball: a full-depth drop (depth = how far it has fallen), bounces that get shorter and
-// quicker, a rest on the floor, then a smooth lift back to the top and a pause
+// A dropped ball: a full-depth drop, bounces that get shorter and quicker, a rest on the floor,
+// then a smooth lift back to the top and a pause. The floor is at 0 and the top at the full
+// length: it bounces at the start of the stroke (the handle's position) and drops from the far end
+// (flipped from the first version, which bounced at the far end).
 #define BOUNCE_DROP_S     0.45f
 #define BOUNCE_E          0.65f    // restitution: each bounce leaves at this share of the speed
 #define BOUNCE_COUNT      4
 #define BOUNCE_REST_S     0.35f
 #define BOUNCE_LIFT_S     0.9f
 #define BOUNCE_PAUSE_S    0.3f
+// The drop as the ball sees it: depth fallen, 0 at the top to 1 on the floor, t_s seconds into a
+// cycle that starts at the top
+static float bounce_depth(float t_s);
+
 static float stroke_bounce(uint32_t millis, float length)
+{
+    // Strokes start at 0 and at rest, which here is the floor: start the cycle at its rest there
+    float bounces_s = 0.0f;
+    for (int k = 1; k <= BOUNCE_COUNT; k++) {
+        bounces_s += 2.0f * BOUNCE_DROP_S * powf(BOUNCE_E, (float)k);
+    }
+    float rest_start_s = BOUNCE_DROP_S + bounces_s;
+    return length * (1.0f - bounce_depth(millis / 1000.0f + rest_start_s));
+}
+
+static float bounce_depth(float t_s)
 {
     // duration of bounce k: 2 * drop * e^k; total of BOUNCE_COUNT of them
     float bounces_s = 0.0f;
@@ -164,10 +181,10 @@ static float stroke_bounce(uint32_t millis, float length)
         bounces_s += 2.0f * BOUNCE_DROP_S * powf(BOUNCE_E, (float)k);
     }
     float cycle_s = BOUNCE_DROP_S + bounces_s + BOUNCE_REST_S + BOUNCE_LIFT_S + BOUNCE_PAUSE_S;
-    float t = fmodf(millis / 1000.0f, cycle_s);
+    float t = fmodf(t_s, cycle_s);
     if (t < BOUNCE_DROP_S) {
         float u = t / BOUNCE_DROP_S;
-        return length * u * u;
+        return u * u;
     }
     t -= BOUNCE_DROP_S;
     for (int k = 1; k <= BOUNCE_COUNT; k++) {
@@ -175,16 +192,16 @@ static float stroke_bounce(uint32_t millis, float length)
         if (t < d) {
             float h = powf(BOUNCE_E, 2.0f * k);           // the bounce's height
             float v = 2.0f * t / d - 1.0f;
-            return length * (1.0f - h * (1.0f - v * v));
+            return 1.0f - h * (1.0f - v * v);
         }
         t -= d;
     }
     if (t < BOUNCE_REST_S) {
-        return length;
+        return 1.0f;
     }
     t -= BOUNCE_REST_S;
     if (t < BOUNCE_LIFT_S) {
-        return length * (1.0f - ease(t / BOUNCE_LIFT_S));
+        return 1.0f - ease(t / BOUNCE_LIFT_S);
     }
     return 0.0f;
 }
