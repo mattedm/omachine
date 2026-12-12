@@ -117,8 +117,8 @@ static const char *TAG = "odrive-control";
 // and stiff (the gains in odrive-s1-config.json) while the handle leads, or holds still against a push.
 // Stiffness runs 0 (soft gains) to 1 (stiff), log-scaled between the two.
 #define COMPLIANCE_ENABLE    1
-#define SOFT_POS_GAIN        5.0f    // (turns/s) per turn of error
-#define SOFT_VEL_GAIN        0.15f   // Nm per turns/s
+#define SOFT_POS_GAIN        7.5f    // (turns/s) per turn of error (was 5.0: a little too soft; 9.0 too firm)
+#define SOFT_VEL_GAIN        0.22f   // Nm per turns/s (was 0.15)
 // The stiffness follows the gap between the handle and the carriage: soft while they're close
 // (the handle following the carriage freely), rising smoothly as they part (the handle held while
 // the carriage is pushed, or the handle leading), so the carriage is drawn back like a spring that
