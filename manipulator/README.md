@@ -35,12 +35,12 @@ idf.py -p /dev/ttyACM0 flash
 
 ## Using it
 
-- **Power:** hold the main button for 3 s to turn it on from the battery, and 3 s to turn it off
+- **Power:** hold the main button for 2 s to turn it on from the battery, and 2 s to turn it off
   (a countdown shows). On USB it shows the charging screen when off.
 - **Main button:** switches between Manual and Auto.
 - **Knob:** pressing it steps through Speed, Length and Stroke; turning it changes the
   highlighted one.
-- **Menu:** hold the knob for 3 s. It has Power (the ODrive's current limit), Save settings (as
+- **Menu:** hold the knob for 2 s. It has Power (the ODrive's current limit), Save settings (as
   the start-up defaults), Calibrate motor, Set up ODrive, Wi-Fi setup, Update firmware, Try experimental and Exit.
 - **Faults:** if the ODrive stops, the screen shows the cause, what to check, any other errors,
   the supply voltage, and "Retrying..." or "Press to retry".

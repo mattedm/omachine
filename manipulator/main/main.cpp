@@ -7,10 +7,10 @@
 //   inputs       - rotary encoder and buttons, sampled by a 1 ms timer
 //   power        - soft power latch, charging status, motor supply voltage, driver faults (core 0)
 //
-// From the battery, the button turns the board on once held for 3 s (it lights blue), and off
-// when held for 3 s again. Plugging in USB turns the regulator on by itself. Started that way,
+// From the battery, the button turns the board on once held for 2 s (it lights blue), and off
+// when held for 2 s again. Plugging in USB turns the regulator on by itself. Started that way,
 // with the button not held, the board is "off": only the charging screen runs, with the handle
-// free and no link. A press of the button then starts it as normal, and holding the button (3 s)
+// free and no link. A press of the button then starts it as normal, and holding the button (2 s)
 // restarts it back to the charging screen while USB is still plugged in.
 #include "firmware_valid.h"
 #include "freertos/FreeRTOS.h"
@@ -55,7 +55,7 @@ extern "C" void app_main(void)
     displayStarted = true;
   }
 #endif
-  // On the battery, the button must be held 3 s before the board stays on
+  // On the battery, the button must be held 2 s before the board stays on
   if (!power_wait_for_on()) {
     displayScreen = SCREEN_BLANK;   // the screen has no backlight control: clear it before the power goes
     vTaskDelay(pdMS_TO_TICKS(100));

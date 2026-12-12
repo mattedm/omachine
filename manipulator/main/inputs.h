@@ -7,10 +7,10 @@
 #include "board_pins.h"
 
 #define BUTTON_DEBOUNCE_MS 30
-#define POWER_OFF_HOLD_MS 3000   // hold the main button this long to turn the board off
+#define POWER_OFF_HOLD_MS 2000   // hold the main button this long to turn the board off
 #define POWER_OFF_COUNTDOWN_MS 1000   // held this long it's no longer a press: the off countdown shows
-#define POWER_ON_HOLD_MS 3000    // and this long to turn it on from the battery
-#define MENU_HOLD_MS 3000        // hold the rotary button this long to open the menu
+#define POWER_ON_HOLD_MS 2000    // and this long to turn it on from the battery
+#define MENU_HOLD_MS 2000        // hold the rotary button this long to open the menu
 #define MENU_COUNTDOWN_MS 1000   // held this long it's no longer a press: the menu countdown shows
 
 typedef struct {
