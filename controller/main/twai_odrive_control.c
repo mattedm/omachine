@@ -1017,8 +1017,12 @@ void odrive_task(void *pvParameters) {
                 }
                 break;
             }
-            stroke_ms += (float)dt_ms * (float)(control.speed_pct + 1) / 20.0f
-                         * stroke_pace((stroke_id_t)control.stroke_index);
+            // Speed 0 stops the stroke's clock: the carriage holds where it is in the stroke, and
+            // carries on from there when the speed is turned up again
+            if (control.speed_pct > 0) {
+                stroke_ms += (float)dt_ms * (float)(control.speed_pct + 1) / 20.0f
+                             * stroke_pace((stroke_id_t)control.stroke_index);
+            }
             offset = stroke_eval((stroke_id_t)control.stroke_index, (uint32_t)stroke_ms, stroke_len);
             target = controller_target + offset;
             break;
