@@ -965,7 +965,9 @@ void displayTask(void *parameters)
       } else if (menuPage == MENU_PAGE_VIBRATE) {
         bool link = linkUp;
         if (turn != 0) {
-          if (link) vibrateCount = vibrateCount + turn;   // the controller keeps it within Off..High
+          // clockwise moves down the list (Off -> High), like the main menu; the controller keeps
+          // it within Off..High
+          if (link) vibrateCount = vibrateCount - turn;
           menuInputMs = now;
         }
         uint8_t vibrate = elements[OM_ELEMENT_VIBRATE];
