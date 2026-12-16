@@ -9,6 +9,7 @@
 #include "motor_task.h"
 #include "motor_calibration.h"
 #include "power.h"
+#include "pong.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -149,6 +150,9 @@ static void onEspNowRecv(const esp_now_recv_info_t *info, const uint8_t *data, i
   if (len > 0 && data[0] == OM_UPDATE_MAGIC) {
     firmwareUpdateOnRecv(info->src_addr, data, len);   // the controller answering a firmware update
     return;
+  }
+  if (pongOnRecv(info->src_addr, data, len)) {
+    return;   // the other manipulator, playing Pong
   }
   if (len != (int)sizeof(om_controller_frame_t) || data[0] != OM_PROTOCOL_VERSION) {
     return;  // not ours, or a controller running a different protocol version
@@ -415,8 +419,9 @@ void linkTask(void *parameters)
       if (s_replies_in_flight >= MAX_REPLIES_IN_FLIGHT && send_us - s_send_us > REPLY_IN_FLIGHT_TIMEOUT_US) {
         s_replies_in_flight = 0;
       }
-      // (not while a firmware update has the radio on another channel: the send would only fail)
-      if (controllerPaired && s_replies_in_flight < MAX_REPLIES_IN_FLIGHT && !updateInProgress) {
+      // (not while a firmware update has the radio on another channel: the send would only fail,
+      // nor while Pong has the handle: the controller then takes the link as lost and holds the machine)
+      if (controllerPaired && s_replies_in_flight < MAX_REPLIES_IN_FLIGHT && !updateInProgress && !pongHoldsLink()) {
         reply.seq++;   // counts sent replies, so the controller's lost-reply count stays meaningful
         s_send_us = send_us;
         s_replies_in_flight = s_replies_in_flight + 1;
@@ -430,7 +435,7 @@ void linkTask(void *parameters)
         }
       }
 #if LOOP_RATE_DEBUG
-      else if (controllerPaired) {
+      else if (controllerPaired && !pongHoldsLink()) {
         skipped++;
       }
 #endif
@@ -448,10 +453,13 @@ void linkTask(void *parameters)
       rssiShown = false;
     }
 
+    pongTick();
+
     // Nothing from the controller for LINK_IDLE_OFF_MS: turn off rather than run the battery down.
     // Not during a firmware update, which takes the radio off the link's channel on purpose, nor
-    // on USB, where there's no battery to save (unplugging starts the full wait afresh).
-    if (updateInProgress || power_on_usb()) {
+    // on USB, where there's no battery to save (unplugging starts the full wait afresh), nor
+    // during Pong, which doesn't need the controller.
+    if (updateInProgress || power_on_usb() || pongActive) {
       lastHeardMs = millis();
     } else if (!idleOffRequested && millis() - lastHeardMs >= LINK_IDLE_OFF_MS) {
       ESP_LOGW(TAG, "No link for %d s: turning off", LINK_IDLE_OFF_MS / 1000);

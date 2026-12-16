@@ -8,6 +8,7 @@
 #include "inputs.h"
 #include "motor_calibration.h"
 #include "firmware_update.h"
+#include "pong.h"
 
 #include <math.h>
 #include <stdlib.h>
@@ -322,13 +323,14 @@ static void drawMenuCountdownScreen()
 #define MENU_UPDATE_RESULT_MS 10000   // update and Wi-Fi results stay up longer: there's more to read
 #define MENU_WIFI_SETUP_TIMEOUT_MS 300000   // the setup network closes by itself after 5 minutes
 typedef enum { MENU_ITEM_POWER, MENU_ITEM_VIBRATE, MENU_ITEM_SAVE, MENU_ITEM_CALIBRATE, MENU_ITEM_ODRIVE_SETUP, MENU_ITEM_WIFI,
-               MENU_ITEM_UPDATE, MENU_ITEM_UPDATE_EXPERIMENTAL, MENU_ITEM_EXIT, MENU_ITEM_COUNT } MenuItem;
+               MENU_ITEM_UPDATE, MENU_ITEM_UPDATE_EXPERIMENTAL, MENU_ITEM_PONG, MENU_ITEM_EXIT, MENU_ITEM_COUNT } MenuItem;
 static const char *menuItems[MENU_ITEM_COUNT] = {"Power", "Vibrate", "Save settings", "Calibrate motor", "Set up ODrive",
-                                                 "Wi-Fi setup", "Update firmware", "Try experimental", "Exit"};
+                                                 "Wi-Fi setup", "Update firmware", "Try experimental", "Pong", "Exit"};
 #define MENU_ROWS 5   // items on screen at once; the list scrolls to keep the selection in view
 typedef enum { MENU_PAGE_LIST, MENU_PAGE_POWER, MENU_PAGE_VIBRATE, MENU_PAGE_SAVING, MENU_PAGE_CALIBRATING, MENU_PAGE_WIFI_SETUP,
                MENU_PAGE_UPDATING, MENU_PAGE_SETUP_CONFIRM, MENU_PAGE_SETUP_RUNNING, MENU_PAGE_SETUP_STOP,
-               MENU_PAGE_RESULT } MenuPage;
+               MENU_PAGE_PONG, MENU_PAGE_RESULT } MenuPage;
+#define PONG_WAIT_TIMEOUT_MS 60000   // Pong with nobody else to play: leave after this long
 #define SETUP_ACK_TIMEOUT_MS 3000   // "Set up ODrive" not answered by then: not started
 #define SETUP_RUNNING_STAGES (OM_SETUP_SAVING - OM_SETUP_CHECKING + 1)
 static const char *setupStageNames[] = {"", "Checking", "Configuring", "Calibrating", "Anticogging", "Saving"};   // OM_SETUP_* running stages
@@ -431,6 +433,62 @@ static void drawVibrateScreen(bool link, uint8_t vibrate)
   img.setTextColor(TFT_DARKGREY, TFT_BLACK);
   img.setTextDatum(TC_DATUM);
   img.drawString(link ? "Turn, then press" : "No link", cx, 182);
+  img.pushSprite(0, 0);
+}
+
+// Pong (see pong.h): this player's end at the bottom, the other player's at the top
+static void drawPongScreen(const PongView &v)
+{
+  const int16_t cx = tft.width() / 2, cy = tft.height() / 2;
+  const int16_t w = PONG_FIELD_W_PX, h = PONG_FIELD_H_PX;
+  const int16_t left = cx - w / 2, top = cy - h / 2;
+  img.fillSprite(TFT_BLACK);
+  img.setTextSize(1);
+  img.drawRect(left - 1, top - 1, w + 2, h + 2, TFT_DARKGREY);
+  for (int16_t x = left; x < left + w; x += 10) {
+    img.drawFastHLine(x, cy, 5, TFT_DARKGREY);
+  }
+
+  img.setTextDatum(MC_DATUM);
+  if (!v.opponent) {
+    img.setFont(&Roboto_Light_24_Bold);
+    img.setTextColor(TFT_LIGHTGREY, TFT_BLACK);
+    img.drawString("Pong", cx, cy - 40);
+    img.setFont(&Roboto_Light_16);
+    img.setTextColor(TFT_DARKGREY, TFT_BLACK);
+    img.drawString("Waiting for", cx, cy + 25);
+    img.drawString("another player", cx, cy + 45);
+    img.drawString("Press to quit", cx, top + h - 20);
+    img.pushSprite(0, 0);
+    return;
+  }
+
+  char text[4];
+  img.setFont(&Roboto_Light_40);
+  img.setTextColor(TFT_DARKGREY, TFT_BLACK);
+  snprintf(text, sizeof(text), "%u", v.theirScore);
+  img.drawString(text, cx, cy - 45);
+  snprintf(text, sizeof(text), "%u", v.myScore);
+  img.drawString(text, cx, cy + 45);
+
+  const int16_t paddleW = (int16_t)(2.0f * PONG_PADDLE_HALF * w);
+  int16_t theirX = left + (int16_t)(v.theirPaddle * w) - paddleW / 2;
+  int16_t myX = left + (int16_t)(v.myPaddle * w) - paddleW / 2;
+  img.fillRect(theirX, top + PONG_PADDLE_PX, paddleW, PONG_PADDLE_PX, TFT_RED);
+  img.fillRect(myX, top + h - 2 * PONG_PADDLE_PX, paddleW, PONG_PADDLE_PX, TFT_BLUE);
+
+  if (v.phase == PONG_SERVE || v.phase == PONG_PLAY || v.phase == PONG_POINT) {
+    int16_t bx = left + (int16_t)(v.ballX * w), by = top + (int16_t)((1.0f - v.ballY) * h);
+    if (by >= top && by < top + h) {
+      img.fillRect(bx - PONG_BALL_PX / 2, by - PONG_BALL_PX / 2, PONG_BALL_PX, PONG_BALL_PX, TFT_WHITE);
+    }
+  } else if (v.phase == PONG_OVER) {
+    bool won = v.myScore > v.theirScore;
+    img.fillRect(left, cy - 16, w, 32, TFT_BLACK);
+    img.setFont(&Roboto_Light_24_Bold);
+    img.setTextColor(won ? TFT_GREEN : TFT_RED, TFT_BLACK);
+    img.drawString(won ? "You win" : "You lose", cx, cy);
+  }
   img.pushSprite(0, 0);
 }
 
@@ -868,6 +926,9 @@ void displayTask(void *parameters)
       firstDraw = true;
     }
 
+    if (!menuOpen && pongActive) {
+      pongStop();   // the menu closed some other way: don't keep the handle from the controller
+    }
     if (menuOpen) {
       uint32_t now = millis();
       if (!menuShown) {
@@ -924,6 +985,10 @@ void displayTask(void *parameters)
             firmwareUpdateStart(menuSelected == MENU_ITEM_UPDATE_EXPERIMENTAL);
             menuPage = MENU_PAGE_UPDATING;
             menuUpdatePctShown = -2;
+            menuRedraw = true;
+          } else if (menuSelected == MENU_ITEM_PONG) {
+            pongStart();
+            menuPage = MENU_PAGE_PONG;
             menuRedraw = true;
           } else if (menuSelected == MENU_ITEM_CALIBRATE) {
             motorCalState = MOTOR_CAL_REQUESTED;
@@ -1093,6 +1158,17 @@ void displayTask(void *parameters)
             menuRedraw = true;
           }
         }
+      } else if (menuPage == MENU_PAGE_PONG) {
+        // A press leaves; so does a minute with nobody to play. Redrawn every time round.
+        if (pongView().opponent) {
+          menuInputMs = now;
+        }
+        if (presses > 0 || now - menuInputMs >= PONG_WAIT_TIMEOUT_MS) {
+          pongStop();
+          close = true;
+        } else {
+          menuRedraw = true;
+        }
       } else if (menuPage == MENU_PAGE_CALIBRATING) {
         MotorCalState cal = motorCalState;
         if (cal == MOTOR_CAL_DONE || cal == MOTOR_CAL_FAILED) {
@@ -1131,6 +1207,8 @@ void displayTask(void *parameters)
           menuUpdatePctShown = updateProgress;
           menuUpdateDrawMs = now;
           drawUpdatingScreen();
+        } else if (menuPage == MENU_PAGE_PONG) {
+          drawPongScreen(pongView());
         } else if (menuPage == MENU_PAGE_CALIBRATING) {
           drawMessageScreen("Calibrating", TFT_LIGHTGREY, "Let go of the handle", "It moves to the middle");
         } else if (menuPage == MENU_PAGE_SETUP_CONFIRM) {

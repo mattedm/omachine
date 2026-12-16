@@ -41,11 +41,16 @@ idf.py -p /dev/ttyACM0 flash
 - **Knob:** pressing it steps through Speed, Length and Stroke; turning it changes the
   highlighted one.
 - **Menu:** hold the knob for 2 s. It has Power (the ODrive's current limit), Vibrate (Off, Low,
-  Medium or High: see below), Save settings (as the start-up defaults), Calibrate motor, Set up ODrive, Wi-Fi setup, Update firmware, Try experimental and Exit.
+  Medium or High: see below), Save settings (as the start-up defaults), Calibrate motor, Set up ODrive, Wi-Fi setup, Update firmware, Try experimental, Pong and Exit.
 - **Vibrate:** in Auto, a fast buzz under the stroke. It takes the first of the room in front of the
   handle and the stroke plays in the rest: with the handle at the end of its travel nothing moves,
   coming away from it starts the buzz, and further still the stroke plays on top as usual. Low,
   Medium and High set how big the buzz is. Save settings keeps it.
+- **Pong:** a game between two handles, no machine needed: choose Pong on both. Each handle is a
+  paddle (slide it along its travel), and it buzzes when the ball hits it or gets past. First to 5
+  wins, then a new game starts; press the knob to quit. Meanwhile the handle doesn't answer the
+  controller, which holds the machine as it does when the link drops, and brings the handle back
+  to it afterwards.
 - **Faults:** if the ODrive stops, the screen shows the cause, what to check, any other errors,
   the supply voltage, and "Retrying..." or "Press to retry".
 
@@ -76,6 +81,7 @@ stable release isn't touched. Both boards install any version other than their o
 | `main/motor_task.cpp` | The haptic motor: finds the handle's end stops at start-up, then follows the ODrive's position |
 | `main/link_task.cpp` | The ESP-NOW link: replies to the controller's polls with the handle's position and the inputs, and keeps the settings, state, fault and stroke names it sends |
 | `main/display_task.cpp` | The screens and the menu |
+| `main/pong.cpp` | Pong between two handles over ESP-NOW broadcast, from the menu |
 | `main/inputs.cpp` | The knob and buttons, sampled every 1 ms |
 | `main/power.cpp` | Power on and off, the battery and charging, and the power-off hold |
 | `main/firmware_update.cpp` | Wi-Fi setup and over-the-air updates for both boards |

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "motor_task.h"
+#include "pong.h"
 #include "link_task.h"
 #include "board_pins.h"
 #include "power.h"
@@ -462,35 +463,53 @@ void motorTask(void *parameters)
 
     motor.current_limit = runningCurrentLimit();
     uint8_t state = elements[OM_ELEMENT_STATE_INDEX];
-    // No link: power the motor down. The first polls after it comes back still say DISCONNECTED
-    // until the controller notices; it then sends SYNCING, which brings the handle (which may have
-    // been moved meanwhile) back to the held ODrive. enable() resets the PIDs, so nothing jumps.
-    // Likewise while a firmware update has the radio away from the link, and once the battery
-    // is too low and the board is about to turn off.
-    setDriverAwake(linkUp && state != OM_STATE_DISCONNECTED && !updateInProgress && !power_shutting_down());
-    // AUTO or PREAUTO, and INITIAL or HOMING (the ODrive position isn't meaningful until the
-    // controller has homed; SYNCING brings the handle over afterwards), and while the ODrive is
-    // being set up (its motor is off the rail): leave the handle free
-    if ((state == OM_STATE_AUTO) || (state == OM_STATE_PREAUTO) || (state == OM_STATE_INITIAL) || (state == OM_STATE_HOMING) ||
-        (state == OM_STATE_ODRIVE_SETUP) || (state == OM_STATE_ODRIVE_FAULT))
+    if (pongActive)
     {
-      motor.voltage_limit = 1.8;
-      motor.move (motor.shaft_angle);
-    }
-    else if (state == OM_STATE_SYNCING)
-    {
-      // Bringing the handle over to the held ODrive: aim at it directly (not halfway, as in MANUAL)
-      // and allow faster acceleration, so it gets there quickly instead of creeping in at the end
-      motor.voltage_limit = 3.0;
-      motor.P_angle.output_ramp = SYNC_OUTPUT_RAMP;
-      motor.move (odriveposition);
+      // Pong (from the menu): the handle is the paddle. It moves freely, as in AUTO, whatever the
+      // controller says, and buzzes when the ball hits it or gets past it
+      setDriverAwake(!updateInProgress && !power_shutting_down());
+      int64_t now = esp_timer_get_time();
+      if (now < pongBuzzUntilUs) {
+        motor.voltage_limit = PONG_BUZZ_VOLTS;
+        bool push = (now / PONG_BUZZ_HALF_PERIOD_US) & 1;
+        motor.move (motor.shaft_angle + (push ? PONG_BUZZ_RAD : -PONG_BUZZ_RAD));
+      } else {
+        motor.voltage_limit = 1.8;
+        motor.move (motor.shaft_angle);
+      }
     }
     else
     {
-      // MANUAL: aiming part of the way to the ODrive (MANUAL_FOLLOW) gives the handle its soft feel
-      motor.voltage_limit = 3.0;
-      motor.P_angle.output_ramp = MANUAL_OUTPUT_RAMP;
-      motor.move (motor.shaft_angle + MANUAL_FOLLOW * (odriveposition - motor.shaft_angle));
+      // No link: power the motor down. The first polls after it comes back still say DISCONNECTED
+      // until the controller notices; it then sends SYNCING, which brings the handle (which may have
+      // been moved meanwhile) back to the held ODrive. enable() resets the PIDs, so nothing jumps.
+      // Likewise while a firmware update has the radio away from the link, and once the battery
+      // is too low and the board is about to turn off.
+      setDriverAwake(linkUp && state != OM_STATE_DISCONNECTED && !updateInProgress && !power_shutting_down());
+      // AUTO or PREAUTO, and INITIAL or HOMING (the ODrive position isn't meaningful until the
+      // controller has homed; SYNCING brings the handle over afterwards), and while the ODrive is
+      // being set up (its motor is off the rail): leave the handle free
+      if ((state == OM_STATE_AUTO) || (state == OM_STATE_PREAUTO) || (state == OM_STATE_INITIAL) || (state == OM_STATE_HOMING) ||
+          (state == OM_STATE_ODRIVE_SETUP) || (state == OM_STATE_ODRIVE_FAULT))
+      {
+        motor.voltage_limit = 1.8;
+        motor.move (motor.shaft_angle);
+      }
+      else if (state == OM_STATE_SYNCING)
+      {
+        // Bringing the handle over to the held ODrive: aim at it directly (not halfway, as in MANUAL)
+        // and allow faster acceleration, so it gets there quickly instead of creeping in at the end
+        motor.voltage_limit = 3.0;
+        motor.P_angle.output_ramp = SYNC_OUTPUT_RAMP;
+        motor.move (odriveposition);
+      }
+      else
+      {
+        // MANUAL: aiming part of the way to the ODrive (MANUAL_FOLLOW) gives the handle its soft feel
+        motor.voltage_limit = 3.0;
+        motor.P_angle.output_ramp = MANUAL_OUTPUT_RAMP;
+        motor.move (motor.shaft_angle + MANUAL_FOLLOW * (odriveposition - motor.shaft_angle));
+      }
     }
 
     motorLoopCount = motorLoopCount + 1;
