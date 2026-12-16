@@ -23,8 +23,9 @@ typedef struct {
   volatile uint8_t menuPresses;   // like 'presses', counting instead while the menu is open
 } DebouncedButton;
 
-// 1 flips the knob's direction (for an encoder whose A and B are the other way round on J7)
-#define ROTARY_REVERSED 1
+// 1 flips the knob's direction (for an encoder whose A and B are the other way round on J7).
+// 0 for the EC11 mounted on the front of the board, which turns it the other way round from the back.
+#define ROTARY_REVERSED 0
 
 // Running input counters, sent in every reply (the controller differences them, so a lost
 // reply loses no input). Each is written only by the 1 ms timer callback and read by link_task.

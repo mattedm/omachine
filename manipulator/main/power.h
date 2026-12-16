@@ -32,6 +32,10 @@ void power_init();
 // true at once. Call after inputs_init.
 bool power_wait_for_on();
 
+// How long the button has been held to turn on, in microseconds: since the chip powered up
+// (which the press did), so the boot counts towards the hold
+int64_t power_on_hold_elapsed_us();
+
 // True while USB power is valid (the BQ24075's PGOOD)
 bool power_on_usb();
 

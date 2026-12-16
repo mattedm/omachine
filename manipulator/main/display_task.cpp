@@ -289,10 +289,10 @@ static void drawHoldScreen(float left, const char *title, const char *subtitle, 
   img.pushSprite(0, 0);
 }
 
-// Counting from boot, since the hold to turn on starts before the chip does
+// Counting from power-up, since the hold to turn on starts before the chip does
 static void drawPoweringOnScreen()
 {
-  float left = 1.0f - esp_timer_get_time() / (POWER_ON_HOLD_MS * 1000.0f);
+  float left = 1.0f - power_on_hold_elapsed_us() / (POWER_ON_HOLD_MS * 1000.0f);
   drawHoldScreen(left, "Keep holding", "to turn on", POWERING_ON_COLOR);
 }
 
@@ -965,7 +965,9 @@ void displayTask(void *parameters)
       } else if (menuPage == MENU_PAGE_VIBRATE) {
         bool link = linkUp;
         if (turn != 0) {
-          if (link) vibrateCount = vibrateCount + turn;   // the controller keeps it within Off..High
+          // clockwise moves down the list (Off -> High), like the main menu; the controller keeps
+          // it within Off..High
+          if (link) vibrateCount = vibrateCount - turn;
           menuInputMs = now;
         }
         uint8_t vibrate = elements[OM_ELEMENT_VIBRATE];
