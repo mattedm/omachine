@@ -2,13 +2,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /*
  * Pong between two manipulators, started from the menu on both. No controller is involved: the two
- * handles find each other over ESP-NOW broadcast, on the link's channel. Each handle is a paddle
- * (its place between the end stops moves the paddle across the screen), and buzzes when the ball
- * hits it or gets past it.
+ * handles find each other over ESP-NOW broadcast, on the link's channel. The field is the round
+ * screen. Each handle is an arc of a paddle on the rim (its place between the end stops slides the
+ * paddle round its own half), and buzzes when the ball hits it or gets past it.
  *
  * The handle with the lower MAC is the host: it runs the ball and sends the whole game every
- * PONG_SEND_US; the other only sends its paddle. In the world, the host's end is y = 0 and the
- * guest's y = 1; each screen shows the world turned so that its own end is at the bottom.
+ * PONG_SEND_US; the other only sends its paddle. The world is a circle of radius 1 (the paddles'
+ * inner face) centred on 0,0, y up: the host's half is y < 0 and the guest's y > 0. Each screen
+ * shows the world turned so that its own half is at the bottom.
  *
  * While Pong runs (and for a moment after) the handle doesn't answer the controller, which then
  * takes the link as lost and holds the machine, as it does for any link loss.
@@ -17,12 +18,12 @@
 
 #include <stdint.h>
 
-// Field on the screen, in pixels (fits inside the 240 px round display)
-#define PONG_FIELD_W_PX   140
-#define PONG_FIELD_H_PX   190
-#define PONG_BALL_PX      6
-#define PONG_PADDLE_PX    4     // paddle thickness; it sits PONG_PADDLE_PX from its end of the field
-#define PONG_PADDLE_HALF  0.125f  // half a paddle's width, as a share of the field's width
+// Field on the 240 px round screen, in pixels from its centre
+#define PONG_FIELD_R_PX     108   // the paddles' inner face: world radius 1
+#define PONG_PADDLE_PX      7     // paddle thickness, outwards from the face
+#define PONG_RIM_R_PX       118   // the field's outline
+#define PONG_BALL_PX        6
+#define PONG_PADDLE_HALF_DEG 22   // half a paddle's arc, in degrees (a half is 180)
 #define PONG_WIN_SCORE    5
 
 // The buzz: the motor pushes the handle one way then the other every PONG_BUZZ_HALF_PERIOD_US
@@ -38,13 +39,14 @@ typedef enum : uint8_t {
   PONG_OVER,      // someone reached PONG_WIN_SCORE; a new game starts by itself
 } PongPhase;
 
-// The game as this handle's screen shows it: positions 0..1, x across the field from the left,
-// y along it from this player's end
+// The game as this handle's screen shows it, in the world's units turned so that this player's
+// half is at the bottom: ball -1..1 from the centre, x right and y up; paddle centres as angles
+// (radians, anticlockwise from the right): mine between pi and 2 pi, theirs between 0 and pi
 typedef struct {
   bool opponent;          // another player is there
   PongPhase phase;
   float ballX, ballY;
-  float myPaddle, theirPaddle;   // paddle centres, x
+  float myPaddle, theirPaddle;
   uint8_t myScore, theirScore;
 } PongView;
 

@@ -46,8 +46,9 @@ idf.py -p /dev/ttyACM0 flash
   handle and the stroke plays in the rest: with the handle at the end of its travel nothing moves,
   coming away from it starts the buzz, and further still the stroke plays on top as usual. Low,
   Medium and High set how big the buzz is. Save settings keeps it.
-- **Pong:** a game between two handles, no machine needed: choose Pong on both. Each handle is a
-  paddle (slide it along its travel), and it buzzes when the ball hits it or gets past. First to 5
+- **Pong:** a game between two handles, no machine needed: choose Pong on both. The field is the
+  round screen, and each handle is a paddle: an arc that slides round its half of the rim as you
+  slide the handle along its travel. It buzzes when the ball hits it or gets past. First to 5
   wins, then a new game starts; press the knob to quit. Meanwhile the handle doesn't answer the
   controller, which holds the machine as it does when the link drops, and brings the handle back
   to it afterwards.

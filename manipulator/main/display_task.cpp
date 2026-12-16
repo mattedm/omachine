@@ -436,17 +436,25 @@ static void drawVibrateScreen(bool link, uint8_t vibrate)
   img.pushSprite(0, 0);
 }
 
-// Pong (see pong.h): this player's end at the bottom, the other player's at the top
+// Pong (see pong.h): a round field, this player's paddle round the bottom half of the rim and the
+// other player's round the top
+static void drawPongPaddle(int16_t cx, int16_t cy, float angle, uint16_t color)
+{
+  // drawRoundArc's angles: 0 at 6 o'clock, clockwise; the paddle's: anticlockwise from 3 o'clock
+  int32_t a = 270 - lroundf(angle * 180.0f / (float)M_PI);
+  drawRoundArc(cx, cy, PONG_FIELD_R_PX + PONG_PADDLE_PX, PONG_FIELD_R_PX, a - PONG_PADDLE_HALF_DEG,
+               a + PONG_PADDLE_HALF_DEG, color);
+}
+
 static void drawPongScreen(const PongView &v)
 {
   const int16_t cx = tft.width() / 2, cy = tft.height() / 2;
-  const int16_t w = PONG_FIELD_W_PX, h = PONG_FIELD_H_PX;
-  const int16_t left = cx - w / 2, top = cy - h / 2;
+  const int16_t r = PONG_FIELD_R_PX;
   img.fillSprite(TFT_BLACK);
   img.setTextSize(1);
-  img.drawRect(left - 1, top - 1, w + 2, h + 2, TFT_DARKGREY);
-  for (int16_t x = left; x < left + w; x += 10) {
-    img.drawFastHLine(x, cy, 5, TFT_DARKGREY);
+  img.drawCircle(cx, cy, PONG_RIM_R_PX, TFT_DARKGREY);
+  for (int16_t x = -r; x < r; x += 10) {
+    img.drawFastHLine(cx + x, cy, 5, TFT_DARKGREY);
   }
 
   img.setTextDatum(MC_DATUM);
@@ -458,7 +466,7 @@ static void drawPongScreen(const PongView &v)
     img.setTextColor(TFT_DARKGREY, TFT_BLACK);
     img.drawString("Waiting for", cx, cy + 25);
     img.drawString("another player", cx, cy + 45);
-    img.drawString("Press to quit", cx, top + h - 20);
+    img.drawString("Press to quit", cx, cy + 80);
     img.pushSprite(0, 0);
     return;
   }
@@ -471,20 +479,17 @@ static void drawPongScreen(const PongView &v)
   snprintf(text, sizeof(text), "%u", v.myScore);
   img.drawString(text, cx, cy + 45);
 
-  const int16_t paddleW = (int16_t)(2.0f * PONG_PADDLE_HALF * w);
-  int16_t theirX = left + (int16_t)(v.theirPaddle * w) - paddleW / 2;
-  int16_t myX = left + (int16_t)(v.myPaddle * w) - paddleW / 2;
-  img.fillRect(theirX, top + PONG_PADDLE_PX, paddleW, PONG_PADDLE_PX, TFT_RED);
-  img.fillRect(myX, top + h - 2 * PONG_PADDLE_PX, paddleW, PONG_PADDLE_PX, TFT_BLUE);
+  drawPongPaddle(cx, cy, v.theirPaddle, TFT_RED);
+  drawPongPaddle(cx, cy, v.myPaddle, TFT_BLUE);
 
   if (v.phase == PONG_SERVE || v.phase == PONG_PLAY || v.phase == PONG_POINT) {
-    int16_t bx = left + (int16_t)(v.ballX * w), by = top + (int16_t)((1.0f - v.ballY) * h);
-    if (by >= top && by < top + h) {
-      img.fillRect(bx - PONG_BALL_PX / 2, by - PONG_BALL_PX / 2, PONG_BALL_PX, PONG_BALL_PX, TFT_WHITE);
+    float px = v.ballX * r, py = -v.ballY * r;
+    if (hypotf(px, py) <= PONG_RIM_R_PX - PONG_BALL_PX / 2) {   // a missed ball leaves the screen
+      img.fillCircle(cx + lroundf(px), cy + lroundf(py), PONG_BALL_PX / 2, TFT_WHITE);
     }
   } else if (v.phase == PONG_OVER) {
     bool won = v.myScore > v.theirScore;
-    img.fillRect(left, cy - 16, w, 32, TFT_BLACK);
+    img.fillRect(cx - 80, cy - 16, 160, 32, TFT_BLACK);
     img.setFont(&Roboto_Light_24_Bold);
     img.setTextColor(won ? TFT_GREEN : TFT_RED, TFT_BLACK);
     img.drawString(won ? "You win" : "You lose", cx, cy);
